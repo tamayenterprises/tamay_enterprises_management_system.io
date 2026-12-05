@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
-  buildCloseoutUpdateContent,
+  buildDailyProjectUpdateContent,
+  closeoutChecklistFromForm,
+  closeoutChecklistFromRow,
   closeoutStatus,
   closeoutStatusLabel,
-  formatBringList,
+  formatMaterialsList,
+  formatToolsList,
   isCloseoutFormComplete,
   isCloseoutGateRejection,
   isCloseoutSatisfied,
@@ -22,6 +25,8 @@ describe('daily project closeout helpers', () => {
         noToolsNeeded: false,
         issuesNotes: '',
         noIssues: false,
+        visibleToClient: true,
+        requiresAttention: false,
       }),
     ).toEqual(['work_completed', 'next_workday_plan', 'materials', 'tools'])
 
@@ -35,8 +40,53 @@ describe('daily project closeout helpers', () => {
         noToolsNeeded: true,
         issuesNotes: '',
         noIssues: true,
+        visibleToClient: true,
+        requiresAttention: false,
       }),
     ).toBe(true)
+  })
+
+  it('keeps Daily Project Update content free of Next Workday Prep', () => {
+    const content = buildDailyProjectUpdateContent({
+      workCompleted: 'Base cabinets',
+      nextWorkdayPlan: 'Wall cabinets',
+    })
+    expect(content).toContain('Daily Project Update')
+    expect(content).toContain('Completed: Base cabinets')
+    expect(content).toContain('Next: Wall cabinets')
+    expect(content).not.toMatch(/materials|tools|internal/i)
+  })
+
+  it('builds checklist marks for the clock-out gate', () => {
+    expect(
+      closeoutChecklistFromForm({
+        workCompleted: 'Done',
+        nextWorkdayPlan: 'Next',
+        materialsNeeded: '',
+        noMaterialsNeeded: true,
+        toolsNeeded: '',
+        noToolsNeeded: false,
+        issuesNotes: '',
+        noIssues: true,
+        visibleToClient: true,
+        requiresAttention: false,
+      }),
+    ).toEqual({
+      workCompleted: true,
+      nextWorkdayPlan: true,
+      materials: true,
+      tools: false,
+    })
+
+    expect(
+      closeoutChecklistFromRow({
+        work_completed: 'x',
+        next_workday_plan: null,
+        no_materials_needed: false,
+        materials_needed: null,
+        no_tools_needed: true,
+      }),
+    ).toMatchObject({ workCompleted: true, nextWorkdayPlan: false, materials: false, tools: true })
   })
 
   it('maps status labels for management', () => {
@@ -57,28 +107,13 @@ describe('daily project closeout helpers', () => {
     expect(isCloseoutSatisfied({})).toBe(false)
   })
 
-  it('builds bring list and project-update content without inventing required issues', () => {
+  it('formats materials and tools separately for staff handoff', () => {
     expect(
-      formatBringList({
+      formatMaterialsList({
         materials_needed: 'screws\nsilicone',
-        tools_needed: null,
-        no_tools_needed: true,
       }),
-    ).toEqual(['screws', 'silicone', 'No additional tools needed'])
-
-    const content = buildCloseoutUpdateContent({
-      workCompleted: 'Base cabinets',
-      nextWorkdayPlan: 'Wall cabinets',
-      materialsNeeded: '',
-      noMaterialsNeeded: true,
-      toolsNeeded: 'nailer',
-      noToolsNeeded: false,
-      issuesNotes: '',
-      noIssues: true,
-    })
-    expect(content).toContain('Completed: Base cabinets')
-    expect(content).toContain('Materials: none needed')
-    expect(content).toContain('Issues: none to report')
+    ).toEqual(['screws', 'silicone'])
+    expect(formatToolsList({ no_tools_needed: true })).toEqual(['No additional tools needed'])
   })
 
   it('detects server closeout gate rejections', () => {

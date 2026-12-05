@@ -30,6 +30,7 @@ import { ProjectCloseoutForm } from '@/features/closeout/closeout-form'
 import { DashboardSectionTitle } from '@/features/dashboard/dashboard-section-title'
 import {
   CLOSEOUT_CLOCK_IN_REMINDER,
+  closeoutChecklistFromRow,
   isCloseoutGateRejection,
   isCloseoutSatisfied,
 } from '@/lib/daily-project-closeout'
@@ -156,7 +157,7 @@ export function ClockInOutCard({
         setProjectId(pid)
         const responsible = myCloseouts.find((row) => row.project_id === pid)
         if (responsible && !isCloseoutSatisfied(responsible)) {
-          toast.message('Daily Update Responsible', {
+          toast.message('Daily Closeout Responsible', {
             description: CLOSEOUT_CLOCK_IN_REMINDER,
             duration: 8000,
           })
@@ -583,12 +584,34 @@ export function ClockInOutCard({
             <DialogTitle>PROJECT CLOSEOUT REQUIRED</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 text-sm">
-            <p>Before clocking out, please complete:</p>
-            <ul className="list-disc space-y-0.5 pl-5 text-muted-foreground">
-              <li>Daily Update</li>
-              <li>Next Workday Plan</li>
-              <li>Materials / Tools Needed</li>
-            </ul>
+            {(() => {
+              const row = myCloseouts.find((item) => item.project_id === closeoutGateProjectId)
+              const checklist = closeoutChecklistFromRow(row)
+              const mark = (ok: boolean) => (ok ? '✓' : '✕')
+              return (
+                <>
+                  <div>
+                    <p className="font-medium">Daily Project Update</p>
+                    <ul className="mt-1 space-y-0.5 text-muted-foreground">
+                      <li>
+                        {mark(checklist.workCompleted)} Work completed
+                      </li>
+                      <li>
+                        {mark(checklist.nextWorkdayPlan)} Next workday plan
+                      </li>
+                      <li>✓ Client visibility selected</li>
+                    </ul>
+                  </div>
+                  <div>
+                    <p className="font-medium">Next Workday Prep</p>
+                    <ul className="mt-1 space-y-0.5 text-muted-foreground">
+                      <li>{mark(checklist.materials)} Materials</li>
+                      <li>{mark(checklist.tools)} Tools</li>
+                    </ul>
+                  </div>
+                </>
+              )
+            })()}
             <Button
               className="min-h-11 w-full"
               onClick={() => {

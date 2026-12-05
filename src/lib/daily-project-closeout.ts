@@ -11,6 +11,8 @@ export type CloseoutFormInput = {
   noToolsNeeded: boolean
   issuesNotes: string
   noIssues: boolean
+  visibleToClient: boolean
+  requiresAttention: boolean
 }
 
 export type CloseoutValidationError =
@@ -19,8 +21,15 @@ export type CloseoutValidationError =
   | 'materials'
   | 'tools'
 
+export type CloseoutChecklist = {
+  workCompleted: boolean
+  nextWorkdayPlan: boolean
+  materials: boolean
+  tools: boolean
+}
+
 const CLOCK_IN_REMINDER =
-  'You are responsible for today’s project closeout.\n\nBefore clocking out, complete the Daily Update and record the materials/tools needed for the next workday.'
+  "You are responsible for today's Daily Project Closeout.\n\nBefore clocking out, complete the Daily Project Update and Next Workday Prep."
 
 export const CLOSEOUT_CLOCK_IN_REMINDER = CLOCK_IN_REMINDER
 
@@ -48,6 +57,35 @@ export function validateCloseoutForm(input: CloseoutFormInput): CloseoutValidati
 
 export function isCloseoutFormComplete(input: CloseoutFormInput): boolean {
   return validateCloseoutForm(input).length === 0
+}
+
+export function closeoutChecklistFromForm(input: CloseoutFormInput): CloseoutChecklist {
+  return {
+    workCompleted: Boolean(trimText(input.workCompleted)),
+    nextWorkdayPlan: Boolean(trimText(input.nextWorkdayPlan)),
+    materials: Boolean(input.noMaterialsNeeded || trimText(input.materialsNeeded)),
+    tools: Boolean(input.noToolsNeeded || trimText(input.toolsNeeded)),
+  }
+}
+
+export function closeoutChecklistFromRow(row: {
+  work_completed?: string | null
+  next_workday_plan?: string | null
+  materials_needed?: string | null
+  no_materials_needed?: boolean | null
+  tools_needed?: string | null
+  no_tools_needed?: boolean | null
+  completed_at?: string | null
+} | null | undefined): CloseoutChecklist {
+  if (row?.completed_at) {
+    return { workCompleted: true, nextWorkdayPlan: true, materials: true, tools: true }
+  }
+  return {
+    workCompleted: Boolean(trimText(row?.work_completed)),
+    nextWorkdayPlan: Boolean(trimText(row?.next_workday_plan)),
+    materials: Boolean(row?.no_materials_needed || trimText(row?.materials_needed)),
+    tools: Boolean(row?.no_tools_needed || trimText(row?.tools_needed)),
+  }
 }
 
 export function closeoutStatus(row: {
@@ -81,56 +119,58 @@ export function isCloseoutSatisfied(row: {
   return Boolean(row?.completed_at || row?.override_at)
 }
 
+function splitLines(value: string): string[] {
+  return value
+    .split(/\r?\n|;/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+}
+
+export function formatMaterialsList(row: {
+  materials_needed?: string | null
+  no_materials_needed?: boolean | null
+}): string[] {
+  if (row.no_materials_needed) return ['No materials needed']
+  if (!trimText(row.materials_needed)) return []
+  return splitLines(trimText(row.materials_needed))
+}
+
+export function formatToolsList(row: {
+  tools_needed?: string | null
+  no_tools_needed?: boolean | null
+}): string[] {
+  if (row.no_tools_needed) return ['No additional tools needed']
+  if (!trimText(row.tools_needed)) return []
+  return splitLines(trimText(row.tools_needed))
+}
+
+/** @deprecated Prefer formatMaterialsList + formatToolsList for handoff display. */
 export function formatBringList(row: {
   materials_needed?: string | null
   no_materials_needed?: boolean | null
   tools_needed?: string | null
   no_tools_needed?: boolean | null
 }): string[] {
-  const items: string[] = []
-  if (row.no_materials_needed) {
-    items.push('No materials needed')
-  } else if (trimText(row.materials_needed)) {
-    for (const line of trimText(row.materials_needed).split(/\r?\n|;/)) {
-      const part = line.trim()
-      if (part) items.push(part)
-    }
-  }
-  if (row.no_tools_needed) {
-    items.push('No additional tools needed')
-  } else if (trimText(row.tools_needed)) {
-    for (const line of trimText(row.tools_needed).split(/\r?\n|;/)) {
-      const part = line.trim()
-      if (part) items.push(part)
-    }
-  }
-  return items
+  return [...formatMaterialsList(row), ...formatToolsList(row)]
 }
 
-export function buildCloseoutUpdateContent(input: CloseoutFormInput): string {
-  const lines = [
-    'Daily project closeout',
+/** Client-visible Project Update body — Daily Project Update only (no prep). */
+export function buildDailyProjectUpdateContent(input: {
+  workCompleted: string
+  nextWorkdayPlan: string
+}): string {
+  return [
+    'Daily Project Update',
     '',
     `Completed: ${trimText(input.workCompleted)}`,
     '',
     `Next: ${trimText(input.nextWorkdayPlan)}`,
-  ]
-  if (input.noMaterialsNeeded) {
-    lines.push('', 'Materials: none needed')
-  } else if (trimText(input.materialsNeeded)) {
-    lines.push('', `Materials: ${trimText(input.materialsNeeded)}`)
-  }
-  if (input.noToolsNeeded) {
-    lines.push('', 'Tools: none additional needed')
-  } else if (trimText(input.toolsNeeded)) {
-    lines.push('', `Tools: ${trimText(input.toolsNeeded)}`)
-  }
-  if (input.noIssues) {
-    lines.push('', 'Issues: none to report')
-  } else if (trimText(input.issuesNotes)) {
-    lines.push('', `Notes: ${trimText(input.issuesNotes)}`)
-  }
-  return lines.join('\n')
+  ].join('\n')
+}
+
+/** @deprecated Use buildDailyProjectUpdateContent so prep stays internal. */
+export function buildCloseoutUpdateContent(input: CloseoutFormInput): string {
+  return buildDailyProjectUpdateContent(input)
 }
 
 export function isCloseoutGateRejection(result: {

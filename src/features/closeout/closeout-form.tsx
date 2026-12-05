@@ -13,7 +13,7 @@ import {
   useProjectDailyCloseout,
 } from '@/features/data/hooks'
 import {
-  buildCloseoutUpdateContent,
+  buildDailyProjectUpdateContent,
   isCloseoutFormComplete,
   isCloseoutSatisfied,
   validateCloseoutForm,
@@ -32,6 +32,8 @@ function emptyForm(row?: DailyProjectCloseout | null): CloseoutFormInput {
     noToolsNeeded: Boolean(row?.no_tools_needed),
     issuesNotes: row?.issues_notes ?? '',
     noIssues: Boolean(row?.no_issues),
+    visibleToClient: true,
+    requiresAttention: false,
   }
 }
 
@@ -64,21 +66,18 @@ export function ProjectCloseoutForm({
 
   async function submit() {
     if (!isCloseoutFormComplete(form)) {
-      toast.error('Complete the required closeout fields before saving')
+      toast.error('Complete Daily Project Update and Next Workday Prep before saving')
       return
     }
     try {
-      let noteId: string | null = null
       const photo = photoFiles[0] ?? null
-      if (photo || form.workCompleted.trim()) {
-        const note = await createUpdate.mutateAsync({
-          projectId,
-          content: buildCloseoutUpdateContent(form),
-          photo,
-          visibleToClient: false,
-        })
-        noteId = note.id
-      }
+      const note = await createUpdate.mutateAsync({
+        projectId,
+        content: buildDailyProjectUpdateContent(form),
+        photo,
+        visibleToClient: form.visibleToClient,
+        requiresAttention: form.requiresAttention,
+      })
       await complete.mutateAsync({
         projectId,
         workCompleted: form.workCompleted,
@@ -89,10 +88,10 @@ export function ProjectCloseoutForm({
         noToolsNeeded: form.noToolsNeeded,
         issuesNotes: form.noIssues ? null : form.issuesNotes,
         noIssues: form.noIssues,
-        projectNoteId: noteId,
+        projectNoteId: note.id,
       })
       setPhotoFiles([])
-      toast.success('Project closeout complete')
+      toast.success('Daily Project Closeout complete')
       onCompleted?.()
       onOpenChange?.(false)
     } catch (error) {
@@ -101,173 +100,216 @@ export function ProjectCloseoutForm({
   }
 
   const body = (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {projectName ? <p className="text-sm font-medium text-primary">{projectName}</p> : null}
       {satisfied ? (
         <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
-          ✓ PROJECT CLOSEOUT COMPLETE
+          ✓ Daily Project Closeout complete
           {closeout?.override_at && !closeout.completed_at
             ? ` (management override: ${closeout.override_reason ?? 'approved'})`
             : null}
         </p>
       ) : null}
 
-      <div className="space-y-1.5">
-        <Label htmlFor={`closeout-work-${projectId}`}>1. Work completed today</Label>
-        <Textarea
-          id={`closeout-work-${projectId}`}
-          value={form.workCompleted}
-          disabled={satisfied}
-          onChange={(event) => setForm((prev) => ({ ...prev, workCompleted: event.target.value }))}
-          placeholder="Installed base cabinets and leveled the island."
-          rows={3}
-        />
-        {errors.includes('work_completed') ? (
-          <p className="text-xs text-destructive">Required</p>
-        ) : null}
-      </div>
+      <section className="space-y-3 rounded-lg border border-border p-3">
+        <div>
+          <h3 className="text-sm font-semibold tracking-wide text-primary">A. Daily Project Update</h3>
+          <p className="text-xs text-muted-foreground">
+            Saved as a normal Project Update. Client sees it only when Visible to Client is on.
+          </p>
+        </div>
 
-      <div className="space-y-1.5">
-        <Label htmlFor={`closeout-next-${projectId}`}>2. Next workday plan</Label>
-        <Textarea
-          id={`closeout-next-${projectId}`}
-          value={form.nextWorkdayPlan}
-          disabled={satisfied}
-          onChange={(event) => setForm((prev) => ({ ...prev, nextWorkdayPlan: event.target.value }))}
-          placeholder="Install wall cabinets and crown molding."
-          rows={3}
-        />
-        {errors.includes('next_workday_plan') ? (
-          <p className="text-xs text-destructive">Required</p>
-        ) : null}
-      </div>
-
-      <div className="space-y-1.5">
-        <Label htmlFor={`closeout-materials-${projectId}`}>3. Materials needed</Label>
-        <Textarea
-          id={`closeout-materials-${projectId}`}
-          value={form.materialsNeeded}
-          disabled={satisfied || form.noMaterialsNeeded}
-          onChange={(event) =>
-            setForm((prev) => ({
-              ...prev,
-              materialsNeeded: event.target.value,
-              noMaterialsNeeded: false,
-            }))
-          }
-          placeholder={'3" cabinet screws, white silicone'}
-          rows={2}
-        />
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="h-4 w-4 accent-primary"
-            checked={form.noMaterialsNeeded}
+        <div className="space-y-1.5">
+          <Label htmlFor={`closeout-work-${projectId}`}>What was completed today</Label>
+          <Textarea
+            id={`closeout-work-${projectId}`}
+            value={form.workCompleted}
             disabled={satisfied}
+            onChange={(event) => setForm((prev) => ({ ...prev, workCompleted: event.target.value }))}
+            placeholder="Installed base cabinets and leveled the island."
+            rows={3}
+          />
+          {errors.includes('work_completed') ? (
+            <p className="text-xs text-destructive">Required</p>
+          ) : null}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor={`closeout-next-${projectId}`}>What is planned next</Label>
+          <Textarea
+            id={`closeout-next-${projectId}`}
+            value={form.nextWorkdayPlan}
+            disabled={satisfied}
+            onChange={(event) => setForm((prev) => ({ ...prev, nextWorkdayPlan: event.target.value }))}
+            placeholder="Install wall cabinets and crown molding."
+            rows={3}
+          />
+          {errors.includes('next_workday_plan') ? (
+            <p className="text-xs text-destructive">Required</p>
+          ) : null}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label>Photos (optional)</Label>
+          <FilePickerButton
+            accept={resolvedImageUploadAccept()}
+            multiple={false}
+            disabled={satisfied || busy}
+            onFiles={(files) => setPhotoFiles(files.slice(0, 1))}
+            label="Add photo"
+          />
+          <SelectedFilesList files={photoFiles} onChange={setPhotoFiles} />
+          <p className="text-xs text-muted-foreground">Uses the existing Project Updates photo storage.</p>
+        </div>
+
+        <div className="space-y-1">
+          <label className="flex min-h-11 items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              className="h-5 w-5 accent-primary"
+              checked={form.visibleToClient}
+              disabled={satisfied}
+              onChange={(event) =>
+                setForm((prev) => ({ ...prev, visibleToClient: event.target.checked }))
+              }
+            />
+            Visible to Client
+          </label>
+          <label className="flex min-h-11 items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              className="h-5 w-5 accent-primary"
+              checked={form.requiresAttention}
+              disabled={satisfied}
+              onChange={(event) =>
+                setForm((prev) => ({ ...prev, requiresAttention: event.target.checked }))
+              }
+            />
+            Requires Attention
+          </label>
+        </div>
+      </section>
+
+      <section className="space-y-3 rounded-lg border border-border bg-[#fbfcff] p-3">
+        <div>
+          <h3 className="text-sm font-semibold tracking-wide text-primary">B. Next Workday Prep</h3>
+          <p className="text-xs text-muted-foreground">
+            Internal only — never shown in Client Portal.
+          </p>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor={`closeout-materials-${projectId}`}>Materials needed</Label>
+          <Textarea
+            id={`closeout-materials-${projectId}`}
+            value={form.materialsNeeded}
+            disabled={satisfied || form.noMaterialsNeeded}
             onChange={(event) =>
               setForm((prev) => ({
                 ...prev,
-                noMaterialsNeeded: event.target.checked,
-                materialsNeeded: event.target.checked ? '' : prev.materialsNeeded,
+                materialsNeeded: event.target.value,
+                noMaterialsNeeded: false,
               }))
             }
+            placeholder={'3" cabinet screws, white silicone'}
+            rows={2}
           />
-          No materials needed
-        </label>
-        {errors.includes('materials') ? (
-          <p className="text-xs text-destructive">Enter materials or check none needed</p>
-        ) : null}
-      </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-primary"
+              checked={form.noMaterialsNeeded}
+              disabled={satisfied}
+              onChange={(event) =>
+                setForm((prev) => ({
+                  ...prev,
+                  noMaterialsNeeded: event.target.checked,
+                  materialsNeeded: event.target.checked ? '' : prev.materialsNeeded,
+                }))
+              }
+            />
+            No materials needed
+          </label>
+          {errors.includes('materials') ? (
+            <p className="text-xs text-destructive">Enter materials or check none needed</p>
+          ) : null}
+        </div>
 
-      <div className="space-y-1.5">
-        <Label htmlFor={`closeout-tools-${projectId}`}>4. Tools needed</Label>
-        <Textarea
-          id={`closeout-tools-${projectId}`}
-          value={form.toolsNeeded}
-          disabled={satisfied || form.noToolsNeeded}
-          onChange={(event) =>
-            setForm((prev) => ({
-              ...prev,
-              toolsNeeded: event.target.value,
-              noToolsNeeded: false,
-            }))
-          }
-          placeholder="Finish nailer"
-          rows={2}
-        />
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="h-4 w-4 accent-primary"
-            checked={form.noToolsNeeded}
-            disabled={satisfied}
+        <div className="space-y-1.5">
+          <Label htmlFor={`closeout-tools-${projectId}`}>Tools needed</Label>
+          <Textarea
+            id={`closeout-tools-${projectId}`}
+            value={form.toolsNeeded}
+            disabled={satisfied || form.noToolsNeeded}
             onChange={(event) =>
               setForm((prev) => ({
                 ...prev,
-                noToolsNeeded: event.target.checked,
-                toolsNeeded: event.target.checked ? '' : prev.toolsNeeded,
+                toolsNeeded: event.target.value,
+                noToolsNeeded: false,
               }))
             }
+            placeholder="Finish nailer, laser"
+            rows={2}
           />
-          No additional tools needed
-        </label>
-        {errors.includes('tools') ? (
-          <p className="text-xs text-destructive">Enter tools or check none needed</p>
-        ) : null}
-      </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-primary"
+              checked={form.noToolsNeeded}
+              disabled={satisfied}
+              onChange={(event) =>
+                setForm((prev) => ({
+                  ...prev,
+                  noToolsNeeded: event.target.checked,
+                  toolsNeeded: event.target.checked ? '' : prev.toolsNeeded,
+                }))
+              }
+            />
+            No additional tools needed
+          </label>
+          {errors.includes('tools') ? (
+            <p className="text-xs text-destructive">Enter tools or check none needed</p>
+          ) : null}
+        </div>
 
-      <div className="space-y-1.5">
-        <Label htmlFor={`closeout-issues-${projectId}`}>5. Issues / important notes</Label>
-        <Textarea
-          id={`closeout-issues-${projectId}`}
-          value={form.issuesNotes}
-          disabled={satisfied || form.noIssues}
-          onChange={(event) =>
-            setForm((prev) => ({
-              ...prev,
-              issuesNotes: event.target.value,
-              noIssues: false,
-            }))
-          }
-          placeholder="Optional"
-          rows={2}
-        />
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="h-4 w-4 accent-primary"
-            checked={form.noIssues}
-            disabled={satisfied}
+        <div className="space-y-1.5">
+          <Label htmlFor={`closeout-issues-${projectId}`}>Internal notes / issues</Label>
+          <Textarea
+            id={`closeout-issues-${projectId}`}
+            value={form.issuesNotes}
+            disabled={satisfied || form.noIssues}
             onChange={(event) =>
               setForm((prev) => ({
                 ...prev,
-                noIssues: event.target.checked,
-                issuesNotes: event.target.checked ? '' : prev.issuesNotes,
+                issuesNotes: event.target.value,
+                noIssues: false,
               }))
             }
+            placeholder="Optional — staff only"
+            rows={2}
           />
-          No issues to report
-        </label>
-      </div>
-
-      <div className="space-y-1.5">
-        <Label>6. Photos (optional — uses Project Updates)</Label>
-        <FilePickerButton
-          accept={resolvedImageUploadAccept()}
-          multiple={false}
-          disabled={satisfied || busy}
-          onFiles={(files) => setPhotoFiles(files.slice(0, 1))}
-          label="Add photo"
-        />
-        <SelectedFilesList files={photoFiles} onChange={setPhotoFiles} />
-        <p className="text-xs text-muted-foreground">
-          Photos are stored with the existing Project Updates system.
-        </p>
-      </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-primary"
+              checked={form.noIssues}
+              disabled={satisfied}
+              onChange={(event) =>
+                setForm((prev) => ({
+                  ...prev,
+                  noIssues: event.target.checked,
+                  issuesNotes: event.target.checked ? '' : prev.issuesNotes,
+                }))
+              }
+            />
+            No internal issues to report
+          </label>
+        </div>
+      </section>
 
       {!satisfied ? (
         <Button className="min-h-11 w-full" disabled={busy} onClick={() => void submit()}>
-          {busy ? 'Saving…' : 'Save Project Closeout'}
+          {busy ? 'Saving…' : 'Save Daily Project Closeout'}
         </Button>
       ) : (
         <Button asChild variant="outline" className="min-h-11 w-full">
@@ -282,7 +324,7 @@ export function ProjectCloseoutForm({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Today&apos;s Project Closeout</DialogTitle>
+            <DialogTitle>Daily Project Closeout</DialogTitle>
           </DialogHeader>
           {body}
         </DialogContent>
@@ -293,7 +335,7 @@ export function ProjectCloseoutForm({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Today&apos;s Project Closeout</CardTitle>
+        <CardTitle>Daily Project Closeout</CardTitle>
       </CardHeader>
       <CardContent>{body}</CardContent>
     </Card>

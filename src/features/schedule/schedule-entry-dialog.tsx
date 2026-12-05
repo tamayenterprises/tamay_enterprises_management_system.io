@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { AlertTriangle, MapPin, Phone, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -7,7 +7,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
-import { useProfiles, useProjects } from '@/features/data/hooks'
+import {
+  useClearDailyUpdateResponsible,
+  useProfiles,
+  useProjectDailyCloseout,
+  useProjects,
+  useSetDailyUpdateResponsible,
+} from '@/features/data/hooks'
 import {
   SCHEDULABLE_ROLES,
   useDeleteWorkScheduleEntry,
@@ -97,6 +103,7 @@ function ScheduleEntryForm({
   const [selected, setSelected] = useState<Set<string>>(
     () => new Set((entry?.assignees ?? []).map((a) => a.profile_id)),
   )
+  const [closeoutResponsibleId, setCloseoutResponsibleId] = useState('')
   const [staffSearch, setStaffSearch] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -104,8 +111,16 @@ function ScheduleEntryForm({
   const { data: staff = [], isLoading: staffLoading } = useProfiles({ role: SCHEDULABLE_ROLES })
   const { data: contacts, isLoading: contactsLoading } = useScheduleProjectContacts(projectId ? [projectId] : [])
   const { data: dayEntries = [] } = useWorkSchedule(workDate, workDate)
+  const { data: dayCloseout } = useProjectDailyCloseout(projectId || undefined, workDate || undefined)
   const save = useSaveWorkScheduleEntry()
   const remove = useDeleteWorkScheduleEntry()
+  const setCloseoutResponsible = useSetDailyUpdateResponsible()
+  const clearCloseoutResponsible = useClearDailyUpdateResponsible()
+
+  useEffect(() => {
+    const current = dayCloseout?.responsible_profile_id ?? ''
+    setCloseoutResponsibleId(current)
+  }, [dayCloseout?.id, dayCloseout?.responsible_profile_id, projectId, workDate])
 
   const projectOptions = useMemo(
     () =>
@@ -158,8 +173,12 @@ function ScheduleEntryForm({
   const toggle = (id: string) => {
     setSelected((prev) => {
       const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
+      if (next.has(id)) {
+        next.delete(id)
+        if (closeoutResponsibleId === id) setCloseoutResponsibleId('')
+      } else {
+        next.add(id)
+      }
       return next
     })
   }
@@ -177,6 +196,9 @@ function ScheduleEntryForm({
     if (endTime && endTime <= startTime) return setFormError('End time must be after start time.')
     if (!task.trim()) return setFormError('Enter the task / work plan.')
     if (selected.size === 0) return setFormError('Assign at least one employee.')
+    if (closeoutResponsibleId && !selected.has(closeoutResponsibleId)) {
+      return setFormError('Daily Closeout Responsible must be one of the assigned employees.')
+    }
     const ineligible = [...selected].filter((id) => {
       const person = staffById.get(id)
       return person ? !isEligible(person) : false
@@ -198,6 +220,16 @@ function ScheduleEntryForm({
         notes: notes.trim() || null,
         assigneeIds: [...selected],
       })
+      // Same source of truth as Project Detail: daily_project_closeouts for project + work date.
+      if (closeoutResponsibleId) {
+        await setCloseoutResponsible.mutateAsync({
+          projectId,
+          profileId: closeoutResponsibleId,
+          workDate,
+        })
+      } else if (dayCloseout?.responsible_profile_id) {
+        await clearCloseoutResponsible.mutateAsync({ projectId, workDate })
+      }
       toast.success(entry ? 'Schedule updated' : 'Work scheduled')
       if (result.auto_assigned.length > 0) {
         toast.info(
@@ -227,7 +259,15 @@ function ScheduleEntryForm({
   }
 
   const address = canonicalProjectAddress(selectedProject)
-  const busy = save.isPending || remove.isPending
+  const busy =
+    save.isPending ||
+    remove.isPending ||
+    setCloseoutResponsible.isPending ||
+    clearCloseoutResponsible.isPending
+  const closeoutOptions = useMemo(
+    () => staffOptions.filter((person) => selected.has(person.id)),
+    [staffOptions, selected],
+  )
 
   return (
     <div className="space-y-4">
@@ -374,6 +414,28 @@ function ScheduleEntryForm({
             )
           })}
         </div>
+      </div>
+
+      <div className="space-y-1">
+        <Label htmlFor="schedule-closeout-responsible">Daily Closeout Responsible</Label>
+        <NativeSelect
+          id="schedule-closeout-responsible"
+          value={closeoutResponsibleId}
+          onChange={(event) => setCloseoutResponsibleId(event.target.value)}
+          disabled={selected.size === 0}
+        >
+          <option value="">
+            {selected.size === 0 ? 'Assign employees first' : 'Select assigned employee (optional)'}
+          </option>
+          {closeoutOptions.map((person) => (
+            <option key={person.id} value={person.id}>
+              {fullName(person.first_name, person.last_name)}
+            </option>
+          ))}
+        </NativeSelect>
+        <p className="text-xs text-muted-foreground">
+          One person per project/date. Same assignment appears on Project Detail.
+        </p>
       </div>
 
       <div className="space-y-1">

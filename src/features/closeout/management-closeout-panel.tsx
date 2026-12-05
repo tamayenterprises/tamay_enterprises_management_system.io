@@ -47,17 +47,17 @@ export function DailyUpdateResponsibleControls({
                 projectId,
                 profileId: assignment.profile_id,
               })
-              toast.success('Daily Update Responsible assigned')
+              toast.success('Daily Closeout Responsible assigned')
             } else if (checked) {
               await clearResponsible.mutateAsync({ projectId })
-              toast.success('Daily Update Responsible cleared')
+              toast.success('Daily Closeout Responsible cleared')
             }
           } catch (error) {
             toast.error(error instanceof Error ? error.message : 'Could not update responsibility')
           }
         }}
       />
-      Daily Update Responsible
+      Daily Closeout Responsible
     </label>
   )
 }
@@ -81,7 +81,7 @@ export function ManagementCloseoutStatusCard({
     <>
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-base">Project — Today</CardTitle>
+          <CardTitle className="text-base">Today&apos;s Daily Closeout</CardTitle>
           <p className="text-xs text-muted-foreground">{easternWorkDateKey()}</p>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
@@ -106,7 +106,7 @@ export function ManagementCloseoutStatusCard({
 
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Daily Update Responsible
+              Daily Closeout Responsible
             </p>
             <p>
               {responsible
