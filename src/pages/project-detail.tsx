@@ -61,7 +61,6 @@ import { FindNearbyLink } from '@/features/nearby/find-nearby-link'
 import { splitWorkerAssignments } from '@/features/projects/project-people'
 import { useSubcontractorReadiness } from '@/features/subcontractors/hooks'
 import {
-  DailyUpdateResponsibleControls,
   ManagementCloseoutStatusCard,
 } from '@/features/closeout/management-closeout-panel'
 import { PreviousWorkdayUpdate } from '@/features/closeout/previous-workday-update'
@@ -584,14 +583,6 @@ export function ProjectDetailPage() {
                               {assignment.profile ? roleLabel(assignment.profile.role) : '—'} · assigned{' '}
                               {formatRelative(assignment.assigned_at)}
                             </p>
-                            {canManage ? (
-                              <div className="mt-2">
-                                <DailyUpdateResponsibleControls
-                                  projectId={project.id}
-                                  assignment={assignment}
-                                />
-                              </div>
-                            ) : null}
                           </div>
                           {canManage ? (
                             <Button

@@ -34,6 +34,7 @@ import {
   isCloseoutGateRejection,
   isCloseoutSatisfied,
 } from '@/lib/daily-project-closeout'
+import { supabase } from '@/lib/supabase'
 import {
   actionButtonLabel,
   formatBreakDuration,
@@ -150,7 +151,30 @@ export function ClockInOutCard({
       const pendingCloseout = latestCloseouts.find(
         (row) => row.project_id === pid && !isCloseoutSatisfied(row),
       )
-      if (pendingCloseout) {
+      // Same-project rule only: ask the live DB helper for THIS open project.
+      // Matches record_attendance_action / trigger so a stale query cannot allow Clock Out.
+      let serverBlocks = false
+      if (profile?.id) {
+        const { data: blocks, error: blockError } = await supabase.rpc('closeout_blocks_work_ended', {
+          p_user_id: profile.id,
+          p_project_id: pid,
+          p_as_of: openRecord?.clock_in_time ?? null,
+        })
+        if (!blockError) {
+          serverBlocks = Boolean(blocks)
+        } else {
+          // Phase 1 DBs only expose the 2-arg helper — retry without p_as_of.
+          const { data: blocksV1, error: blockErrorV1 } = await supabase.rpc(
+            'closeout_blocks_work_ended',
+            {
+              p_user_id: profile.id,
+              p_project_id: pid,
+            },
+          )
+          if (!blockErrorV1) serverBlocks = Boolean(blocksV1)
+        }
+      }
+      if (pendingCloseout || serverBlocks) {
         openCloseoutGate(pid)
         return
       }
@@ -609,6 +633,12 @@ export function ClockInOutCard({
           <div className="space-y-3 text-sm">
             <p>You are responsible for today&apos;s project closeout.</p>
             <p>Before clocking out, complete:</p>
+            <ul className="list-disc space-y-1 pl-5">
+              <li>Daily Project Update</li>
+              <li>Next Workday Plan</li>
+              <li>Materials Needed / No Materials Needed</li>
+              <li>Tools Needed / No Additional Tools Needed</li>
+            </ul>
             {(() => {
               const row = myCloseouts.find((item) => item.project_id === closeoutGateProjectId)
               const checklist = closeoutChecklistFromRow(row)
@@ -621,22 +651,12 @@ export function ClockInOutCard({
                 </li>
               )
               return (
-                <>
-                  <div>
-                    <p className="font-medium">Daily Project Update</p>
-                    <ul className="mt-1 space-y-0.5">
-                      {mark(checklist.workCompleted, 'What was completed today')}
-                      {mark(checklist.nextWorkdayPlan, 'What is planned next')}
-                    </ul>
-                  </div>
-                  <div>
-                    <p className="font-medium">Next Workday Prep</p>
-                    <ul className="mt-1 space-y-0.5">
-                      {mark(checklist.materials, 'Materials needed')}
-                      {mark(checklist.tools, 'Tools needed')}
-                    </ul>
-                  </div>
-                </>
+                <ul className="space-y-0.5 text-xs text-muted-foreground">
+                  {mark(checklist.workCompleted, 'What was completed today')}
+                  {mark(checklist.nextWorkdayPlan, 'What is planned next')}
+                  {mark(checklist.materials, 'Materials Needed / No Materials Needed')}
+                  {mark(checklist.tools, 'Tools Needed / No Additional Tools Needed')}
+                </ul>
               )
             })()}
             <Button
@@ -647,7 +667,7 @@ export function ClockInOutCard({
                 setCloseoutFormOpen(true)
               }}
             >
-              Complete Project Closeout
+              COMPLETE PROJECT CLOSEOUT
             </Button>
           </div>
         </DialogContent>

@@ -14,6 +14,9 @@ describe('closeout clock-out gate client enforcement', () => {
     expect(clockSource).toContain('openCloseoutGate')
     expect(clockSource).toContain('pendingClockOutAfterCloseoutRef')
     expect(clockSource).toContain("runAction('WORK_ENDED', { skipConfirm: true })")
+    expect(clockSource).toContain("rpc('closeout_blocks_work_ended'")
+    expect(clockSource).toContain('p_as_of')
+    expect(clockSource).toContain('serverBlocks')
   })
 
   it('maps trigger/RPC closeout errors into a structured gate rejection', () => {
