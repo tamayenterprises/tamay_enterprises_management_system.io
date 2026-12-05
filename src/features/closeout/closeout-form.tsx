@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -14,11 +15,13 @@ import {
 } from '@/features/data/hooks'
 import {
   buildDailyProjectUpdateContent,
+  buildNextWorkdayPrepContent,
   isCloseoutFormComplete,
   isCloseoutSatisfied,
   validateCloseoutForm,
   type CloseoutFormInput,
 } from '@/lib/daily-project-closeout'
+import { supabase } from '@/lib/supabase'
 import type { DailyProjectCloseout, ProjectNote } from '@/types/database'
 
 function emptyForm(row?: DailyProjectCloseout | null): CloseoutFormInput {
@@ -49,6 +52,7 @@ export function ProjectCloseoutForm({
   onOpenChange?: (open: boolean) => void
   onCompleted?: () => void
 }) {
+  const queryClient = useQueryClient()
   const { data: closeout } = useProjectDailyCloseout(projectId)
   const complete = useCompleteDailyProjectCloseout()
   const createUpdate = useCreateProjectUpdate()
@@ -69,6 +73,8 @@ export function ProjectCloseoutForm({
       return
     }
     try {
+      const prepContent = buildNextWorkdayPrepContent(form)
+
       const note = (await createUpdate.mutateAsync({
         projectId,
         content: buildDailyProjectUpdateContent(form),
@@ -76,6 +82,38 @@ export function ProjectCloseoutForm({
         visibleToClient: form.visibleToClient,
         requiresAttention: form.requiresAttention,
       })) as ProjectNote & { __photoFailures?: string[] }
+
+      // Internal Next Workday Prep — always staff-only; never inherit client visibility.
+      let prepNoteId = closeout?.internal_project_note_id ?? null
+      if (prepNoteId) {
+        const { error: prepUpdateError } = await supabase
+          .from('project_notes')
+          .update({
+            content: prepContent,
+            visible_to_client: false,
+            requires_attention: false,
+          })
+          .eq('id', prepNoteId)
+          .eq('project_id', projectId)
+        if (prepUpdateError) {
+          // Link/column may be missing before migration; create a fresh prep note instead.
+          prepNoteId = null
+        } else {
+          void queryClient.invalidateQueries({ queryKey: ['project-notes', projectId] })
+          void queryClient.invalidateQueries({ queryKey: ['my-project-updates'] })
+          void queryClient.invalidateQueries({ queryKey: ['project-activity'] })
+        }
+      }
+      if (!prepNoteId) {
+        const prepNote = (await createUpdate.mutateAsync({
+          projectId,
+          content: prepContent,
+          visibleToClient: false,
+          requiresAttention: false,
+        })) as ProjectNote
+        prepNoteId = prepNote.id
+      }
+
       await complete.mutateAsync({
         projectId,
         workCompleted: form.workCompleted,
@@ -87,6 +125,7 @@ export function ProjectCloseoutForm({
         issuesNotes: form.noIssues ? null : form.issuesNotes,
         noIssues: form.noIssues,
         projectNoteId: note.id,
+        internalProjectNoteId: prepNoteId,
       })
       if (note.__photoFailures?.length) {
         toast.warning(

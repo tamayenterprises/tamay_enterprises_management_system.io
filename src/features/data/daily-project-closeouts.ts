@@ -141,9 +141,23 @@ export function useCompleteDailyProjectCloseout() {
       issuesNotes?: string | null
       noIssues?: boolean
       projectNoteId?: string | null
+      internalProjectNoteId?: string | null
       workDate?: string
     }) => {
-      const { data, error } = await supabase.rpc('complete_daily_project_closeout', {
+      const payload: {
+        p_project_id: string
+        p_work_completed: string
+        p_next_workday_plan: string
+        p_materials_needed: string | null
+        p_no_materials_needed: boolean
+        p_tools_needed: string | null
+        p_no_tools_needed: boolean
+        p_issues_notes: string | null
+        p_no_issues: boolean
+        p_project_note_id: string | null
+        p_internal_project_note_id?: string | null
+        p_work_date: string
+      } = {
         p_project_id: input.projectId,
         p_work_completed: input.workCompleted,
         p_next_workday_plan: input.nextWorkdayPlan,
@@ -155,8 +169,24 @@ export function useCompleteDailyProjectCloseout() {
         p_no_issues: Boolean(input.noIssues),
         p_project_note_id: input.projectNoteId ?? null,
         p_work_date: input.workDate ?? easternWorkDateKey(),
-      })
-      if (error) throw error
+      }
+      if (input.internalProjectNoteId) {
+        payload.p_internal_project_note_id = input.internalProjectNoteId
+      }
+      const { data, error } = await supabase.rpc('complete_daily_project_closeout', payload)
+      if (error) {
+        // Pre-migration DBs reject the new arg — retry without linking the prep note.
+        if (
+          input.internalProjectNoteId &&
+          /p_internal_project_note_id|could not find|PGRST202|schema cache/i.test(error.message)
+        ) {
+          delete payload.p_internal_project_note_id
+          const retry = await supabase.rpc('complete_daily_project_closeout', payload)
+          if (retry.error) throw retry.error
+          return asCloseout(retry.data)
+        }
+        throw error
+      }
       return asCloseout(data)
     },
     onSuccess: (row) => {

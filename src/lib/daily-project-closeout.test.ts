@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildDailyProjectUpdateContent,
+  buildNextWorkdayPrepContent,
   closeoutChecklistFromForm,
   closeoutChecklistFromRow,
   closeoutStatus,
@@ -55,6 +56,34 @@ describe('daily project closeout helpers', () => {
     expect(content).toContain('Completed: Base cabinets')
     expect(content).toContain('Next: Wall cabinets')
     expect(content).not.toMatch(/materials|tools|internal/i)
+  })
+
+  it('builds staff-only Next Workday Prep content with explicit none-needed values', () => {
+    const withItems = buildNextWorkdayPrepContent({
+      materialsNeeded: '3" cabinet screws\nWhite silicone',
+      noMaterialsNeeded: false,
+      toolsNeeded: 'Finish nailer\nLaser',
+      noToolsNeeded: false,
+      issuesNotes: 'Island needs final leveling.',
+      noIssues: false,
+    })
+    expect(withItems).toContain('NEXT WORKDAY PREP')
+    expect(withItems).toContain('Materials Needed')
+    expect(withItems).toContain('• 3" cabinet screws')
+    expect(withItems).toContain('• White silicone')
+    expect(withItems).toContain('Tools Needed')
+    expect(withItems).toContain('• Finish nailer')
+    expect(withItems).toContain('Internal Notes')
+    expect(withItems).toContain('Island needs final leveling.')
+
+    const noneNeeded = buildNextWorkdayPrepContent({
+      noMaterialsNeeded: true,
+      noToolsNeeded: true,
+      noIssues: true,
+    })
+    expect(noneNeeded).toContain('No materials needed.')
+    expect(noneNeeded).toContain('No additional tools needed.')
+    expect(noneNeeded).toContain('No internal issues to report.')
   })
 
   it('builds checklist marks for the clock-out gate', () => {

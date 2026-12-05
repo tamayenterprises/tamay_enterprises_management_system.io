@@ -116,6 +116,8 @@ export interface DailyProjectCloseout {
   issues_notes: string | null
   no_issues: boolean
   project_note_id: string | null
+  /** Staff-only Next Workday Prep project_notes row; never client-visible. */
+  internal_project_note_id?: string | null
   completed_at: string | null
   completed_by: string | null
   override_at: string | null
@@ -1246,6 +1248,11 @@ export interface Database {
           Fk<'daily_project_closeouts_completed_by_fkey', 'completed_by', 'profiles'>,
           Fk<'daily_project_closeouts_override_by_fkey', 'override_by', 'profiles'>,
           Fk<'daily_project_closeouts_project_note_id_fkey', 'project_note_id', 'project_notes'>,
+          Fk<
+            'daily_project_closeouts_internal_project_note_id_fkey',
+            'internal_project_note_id',
+            'project_notes'
+          >,
         ]
       >
       subcontractor_profiles: Table<
@@ -1302,6 +1309,7 @@ export interface Database {
           p_issues_notes?: string | null
           p_no_issues?: boolean
           p_project_note_id?: string | null
+          p_internal_project_note_id?: string | null
           p_work_date?: string | null
         },
         DailyProjectCloseout

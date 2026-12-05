@@ -168,6 +168,49 @@ export function buildDailyProjectUpdateContent(input: {
   ].join('\n')
 }
 
+function bulletLines(value: string): string[] {
+  return splitLines(value).map((line) => `• ${line}`)
+}
+
+/**
+ * Staff-only Project Update body for Next Workday Prep.
+ * Always includes Materials / Tools / Internal Notes sections so the next crew
+ * can see that prep was reviewed (including explicit “none needed”).
+ */
+export function buildNextWorkdayPrepContent(input: {
+  materialsNeeded?: string | null
+  noMaterialsNeeded?: boolean
+  toolsNeeded?: string | null
+  noToolsNeeded?: boolean
+  issuesNotes?: string | null
+  noIssues?: boolean
+}): string {
+  const materialsBlock = input.noMaterialsNeeded
+    ? ['No materials needed.']
+    : bulletLines(trimText(input.materialsNeeded))
+  const toolsBlock = input.noToolsNeeded
+    ? ['No additional tools needed.']
+    : bulletLines(trimText(input.toolsNeeded))
+  const notesBlock = input.noIssues
+    ? ['No internal issues to report.']
+    : trimText(input.issuesNotes)
+      ? [trimText(input.issuesNotes)]
+      : ['No internal issues to report.']
+
+  return [
+    'NEXT WORKDAY PREP',
+    '',
+    'Materials Needed',
+    ...(materialsBlock.length ? materialsBlock : ['No materials needed.']),
+    '',
+    'Tools Needed',
+    ...(toolsBlock.length ? toolsBlock : ['No additional tools needed.']),
+    '',
+    'Internal Notes',
+    ...notesBlock,
+  ].join('\n')
+}
+
 /** @deprecated Use buildDailyProjectUpdateContent so prep stays internal. */
 export function buildCloseoutUpdateContent(input: CloseoutFormInput): string {
   return buildDailyProjectUpdateContent(input)

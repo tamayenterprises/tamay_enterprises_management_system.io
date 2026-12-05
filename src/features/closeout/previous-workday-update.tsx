@@ -10,6 +10,10 @@ export function PreviousWorkdayUpdate({ projectId }: { projectId: string }) {
 
   const materials = formatMaterialsList(previous)
   const tools = formatToolsList(previous)
+  const issuesText =
+    previous.no_issues || !previous.issues_notes?.trim()
+      ? 'No internal issues to report.'
+      : previous.issues_notes
 
   return (
     <Card>
@@ -33,34 +37,40 @@ export function PreviousWorkdayUpdate({ projectId }: { projectId: string }) {
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Next</p>
           <p className="whitespace-pre-wrap">{previous.next_workday_plan}</p>
         </div>
-        {materials.length > 0 ? (
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Materials</p>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Materials Needed
+          </p>
+          {materials.length > 0 ? (
             <ul className="list-disc space-y-0.5 pl-5">
               {materials.map((item) => (
                 <li key={`m-${item}`}>{item}</li>
               ))}
             </ul>
-          </div>
-        ) : null}
-        {tools.length > 0 ? (
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tools</p>
+          ) : (
+            <p>No materials needed.</p>
+          )}
+        </div>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Tools Needed
+          </p>
+          {tools.length > 0 ? (
             <ul className="list-disc space-y-0.5 pl-5">
               {tools.map((item) => (
                 <li key={`t-${item}`}>{item}</li>
               ))}
             </ul>
-          </div>
-        ) : null}
-        {previous.issues_notes && !previous.no_issues ? (
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Internal notes
-            </p>
-            <p className="whitespace-pre-wrap">{previous.issues_notes}</p>
-          </div>
-        ) : null}
+          ) : (
+            <p>No additional tools needed.</p>
+          )}
+        </div>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Internal Notes
+          </p>
+          <p className="whitespace-pre-wrap">{issuesText}</p>
+        </div>
       </CardContent>
     </Card>
   )
