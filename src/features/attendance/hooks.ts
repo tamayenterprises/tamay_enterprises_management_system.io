@@ -248,10 +248,22 @@ export function useRecordAttendanceAction() {
       })
 
       if (error) {
-        const err = asAppError(
-          friendlyAttendanceRpcMessage(error.message || 'Attendance RPC failed'),
-        ) as AttendanceActionError
-        err.allowExceptionRequest = true
+        const raw = error.message || 'Attendance RPC failed'
+        const closeoutRequired = /project closeout required/i.test(raw)
+        const err = asAppError(friendlyAttendanceRpcMessage(raw)) as AttendanceActionError
+        if (closeoutRequired) {
+          err.result = {
+            ok: false,
+            validation_result: 'rejected_project_closeout_required',
+            rejection_reason: raw,
+            closeout_required: true,
+            project_id: projectId,
+            allow_exception_request: false,
+          }
+          err.allowExceptionRequest = false
+        } else {
+          err.allowExceptionRequest = true
+        }
         err.capturedLocation = capturedLocation
         throw err
       }

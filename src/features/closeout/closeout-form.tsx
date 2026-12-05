@@ -4,9 +4,9 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { FilePickerButton, SelectedFilesList } from '@/components/ui/file-picker-button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { CloseoutPhotoPicker } from '@/features/closeout/closeout-photo-picker'
 import {
   useCompleteDailyProjectCloseout,
   useCreateProjectUpdate,
@@ -19,8 +19,7 @@ import {
   validateCloseoutForm,
   type CloseoutFormInput,
 } from '@/lib/daily-project-closeout'
-import { resolvedImageUploadAccept } from '@/lib/uploads'
-import type { DailyProjectCloseout } from '@/types/database'
+import type { DailyProjectCloseout, ProjectNote } from '@/types/database'
 
 function emptyForm(row?: DailyProjectCloseout | null): CloseoutFormInput {
   return {
@@ -70,14 +69,13 @@ export function ProjectCloseoutForm({
       return
     }
     try {
-      const photo = photoFiles[0] ?? null
-      const note = await createUpdate.mutateAsync({
+      const note = (await createUpdate.mutateAsync({
         projectId,
         content: buildDailyProjectUpdateContent(form),
-        photo,
+        photos: photoFiles,
         visibleToClient: form.visibleToClient,
         requiresAttention: form.requiresAttention,
-      })
+      })) as ProjectNote & { __photoFailures?: string[] }
       await complete.mutateAsync({
         projectId,
         workCompleted: form.workCompleted,
@@ -90,8 +88,14 @@ export function ProjectCloseoutForm({
         noIssues: form.noIssues,
         projectNoteId: note.id,
       })
+      if (note.__photoFailures?.length) {
+        toast.warning(
+          `Closeout saved, but ${note.__photoFailures.length} photo(s) failed: ${note.__photoFailures.join(', ')}`,
+        )
+      } else {
+        toast.success('Daily Project Closeout complete')
+      }
       setPhotoFiles([])
-      toast.success('Daily Project Closeout complete')
       onCompleted?.()
       onOpenChange?.(false)
     } catch (error) {
@@ -149,18 +153,11 @@ export function ProjectCloseoutForm({
           ) : null}
         </div>
 
-        <div className="space-y-1.5">
-          <Label>Photos (optional)</Label>
-          <FilePickerButton
-            accept={resolvedImageUploadAccept()}
-            multiple={false}
-            disabled={satisfied || busy}
-            onFiles={(files) => setPhotoFiles(files.slice(0, 1))}
-            label="Add photo"
-          />
-          <SelectedFilesList files={photoFiles} onChange={setPhotoFiles} />
-          <p className="text-xs text-muted-foreground">Uses the existing Project Updates photo storage.</p>
-        </div>
+        <CloseoutPhotoPicker
+          photos={photoFiles}
+          onChange={setPhotoFiles}
+          disabled={satisfied || busy}
+        />
 
         <div className="space-y-1">
           <label className="flex min-h-11 items-center gap-3 text-sm">

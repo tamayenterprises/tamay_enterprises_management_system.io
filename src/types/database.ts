@@ -1315,7 +1315,10 @@ export interface Database {
         },
         DailyProjectCloseout
       >
-      closeout_blocks_work_ended: Rpc<{ p_user_id: string; p_project_id: string }, boolean>
+      closeout_blocks_work_ended: Rpc<
+        { p_user_id: string; p_project_id: string; p_as_of?: string | null },
+        boolean
+      >
       app_work_date: Rpc<{ p_at?: string | null }, string>
       run_certification_maintenance: Rpc
       subcontractor_requirement_items: Rpc<{ p_profile_id: string }, SubcontractorRequirementItem[]>

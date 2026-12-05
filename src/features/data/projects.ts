@@ -188,6 +188,22 @@ export function useProjectNotes(projectId?: string) {
   })
 }
 
+async function uploadProjectUpdatePhoto(profileId: string, projectId: string, photo: File) {
+  const validationError = validateImageUploadFile(photo)
+  if (validationError) throw new Error(validationError)
+
+  const prepared = await prepareUploadFileAsync(photo)
+  const safeName = prepared.displayName.replace(/[^\w.\-()+ ]+/g, '_') || 'photo'
+  const photoPath = `${profileId}/${projectId}/updates/${Date.now()}-${crypto.randomUUID()}-${safeName}`
+
+  const { error: uploadError } = await supabase.storage.from('project-files').upload(photoPath, prepared.file, {
+    contentType: prepared.contentType,
+    upsert: false,
+  })
+  if (uploadError) throw new Error(uploadErrorMessage(uploadError))
+  return photoPath
+}
+
 export function useCreateProjectUpdate() {
   const queryClient = useQueryClient()
   const { profile } = useAuth()
@@ -198,6 +214,7 @@ export function useCreateProjectUpdate() {
       content,
       parentId,
       photo,
+      photos,
       mentionedUserIds,
       requiresAttention,
       referencedProjectIds,
@@ -206,7 +223,9 @@ export function useCreateProjectUpdate() {
       projectId: string
       content: string
       parentId?: string | null
+      /** @deprecated Prefer `photos` for multi-image Daily Project Updates. */
       photo?: File | null
+      photos?: File[]
       mentionedUserIds?: string[]
       requiresAttention?: boolean
       referencedProjectIds?: string[]
@@ -216,27 +235,33 @@ export function useCreateProjectUpdate() {
       if (!profile?.id) throw new Error('Missing profile')
 
       const trimmed = content.trim()
-      if (!trimmed && !photo) throw new Error('Write an update or add a photo')
+      const imageFiles = [
+        ...(photos ?? []),
+        ...(photo ? [photo] : []),
+      ].filter((file, index, list) => list.indexOf(file) === index)
 
-      let photoPath: string | null = null
+      if (!trimmed && imageFiles.length === 0) throw new Error('Write an update or add a photo')
 
-      if (photo) {
-        const validationError = validateImageUploadFile(photo)
-        if (validationError) throw new Error(validationError)
-
-        const prepared = await prepareUploadFileAsync(photo)
-        const safeName = prepared.displayName.replace(/[^\w.\-()+ ]+/g, '_') || 'photo'
-        photoPath = `${profile.id}/${projectId}/updates/${Date.now()}-${crypto.randomUUID()}-${safeName}`
-
-        const { error: uploadError } = await supabase.storage.from('project-files').upload(photoPath, prepared.file, {
-          contentType: prepared.contentType,
-          upsert: false,
-        })
-        if (uploadError) throw new Error(uploadErrorMessage(uploadError))
+      const uploadedPaths: string[] = []
+      const failedNames: string[] = []
+      for (const file of imageFiles) {
+        try {
+          uploadedPaths.push(await uploadProjectUpdatePhoto(profile.id, projectId, file))
+        } catch (error) {
+          failedNames.push(file.name || 'photo')
+          if (imageFiles.length === 1) throw error
+        }
       }
 
-      // Only send columns that are needed. Sending null parent_id/photo_path
-      // fails if the project_updates migration has not been applied yet.
+      if (imageFiles.length > 0 && uploadedPaths.length === 0) {
+        throw new Error(
+          failedNames.length
+            ? `Could not upload photos: ${failedNames.join(', ')}`
+            : 'Could not upload photos',
+        )
+      }
+
+      const shared = visibleToClient === true
       const payload: {
         project_id: string
         author_id: string
@@ -249,11 +274,10 @@ export function useCreateProjectUpdate() {
         project_id: projectId,
         author_id: profile.id,
         content: trimmed || null,
-        // Explicit boolean — never omit/undefined (that previously defaulted to true).
-        visible_to_client: visibleToClient === true,
+        visible_to_client: shared,
       }
       if (parentId) payload.parent_id = parentId
-      if (photoPath) payload.photo_path = photoPath
+      if (uploadedPaths[0]) payload.photo_path = uploadedPaths[0]
       if (requiresAttention) payload.requires_attention = true
 
       const { data, error } = await supabase
@@ -263,7 +287,7 @@ export function useCreateProjectUpdate() {
         .single()
 
       if (error) {
-        if (photoPath) await supabase.storage.from('project-files').remove([photoPath])
+        if (uploadedPaths.length) await supabase.storage.from('project-files').remove(uploadedPaths)
         const missingColumn =
           /parent_id|photo_path|requires_attention|visible_to_client|schema cache|PGRST204/i.test(
             error.message,
@@ -277,6 +301,30 @@ export function useCreateProjectUpdate() {
       }
 
       const note = data as ProjectNote
+      const createdNotes: ProjectNote[] = [note]
+
+      for (let index = 1; index < uploadedPaths.length; index += 1) {
+        const replyPayload = {
+          project_id: projectId,
+          author_id: profile.id,
+          content: null as string | null,
+          parent_id: note.id,
+          photo_path: uploadedPaths[index]!,
+          visible_to_client: shared,
+          ...(requiresAttention ? { requires_attention: true } : {}),
+        }
+        const { data: reply, error: replyError } = await supabase
+          .from('project_notes')
+          .insert(replyPayload)
+          .select(`*, author:profiles(${PROFILE_DIRECTORY_COLUMNS})`)
+          .single()
+        if (replyError) {
+          failedNames.push(imageFiles[index]?.name || `photo ${index + 1}`)
+          continue
+        }
+        createdNotes.push(reply as ProjectNote)
+      }
+
       if (mentionedUserIds?.length) {
         const { error: mentionError } = await supabase.rpc('register_project_note_mentions', {
           p_note_id: note.id,
@@ -295,6 +343,13 @@ export function useCreateProjectUpdate() {
           p_project_ids: referencedProjectIds,
         })
         if (refError) console.warn(refError.message)
+      }
+
+      if (failedNames.length > 0) {
+        const partial = Object.assign(note, { __photoFailures: failedNames }) as ProjectNote & {
+          __photoFailures?: string[]
+        }
+        return partial
       }
 
       return note

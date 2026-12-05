@@ -65,7 +65,12 @@ export function ClockInOutCard({
   const historyList = useListPreview(history, history.length)
   const { data: projects = [] } = useProjects({ assignedOnly: true })
   const { data: eligibilityRpc } = useWorkerEligibility(profile?.id)
-  const { data: myCloseouts = [] } = useMyDailyCloseoutsToday()
+  const {
+    data: myCloseouts = [],
+    isLoading: closeoutsLoading,
+    isFetching: closeoutsFetching,
+    refetch: refetchCloseouts,
+  } = useMyDailyCloseoutsToday()
   const recordAction = useRecordAttendanceAction()
   const submitException = useSubmitExceptionRequest()
 
@@ -74,6 +79,7 @@ export function ClockInOutCard({
   const [closeoutGateOpen, setCloseoutGateOpen] = useState(false)
   const [closeoutFormOpen, setCloseoutFormOpen] = useState(false)
   const [closeoutGateProjectId, setCloseoutGateProjectId] = useState<string | null>(null)
+  const pendingClockOutAfterCloseoutRef = useRef(false)
   const [exceptionOpen, setExceptionOpen] = useState(false)
   const [exceptionAction, setExceptionAction] = useState<AttendanceActionType>('WORK_STARTED')
   const [exceptionText, setExceptionText] = useState('')
@@ -117,7 +123,13 @@ export function ClockInOutCard({
   if (isLoading) return <LoadingState label="Loading time clock..." />
   if (isError) return <EmptyState title="Unable to load time clock" />
 
-  async function runAction(action: AttendanceActionType) {
+  function openCloseoutGate(pid: string) {
+    pendingClockOutAfterCloseoutRef.current = true
+    setCloseoutGateProjectId(pid)
+    setCloseoutGateOpen(true)
+  }
+
+  async function runAction(action: AttendanceActionType, options?: { skipConfirm?: boolean }) {
     if (!canClock) {
       toast.error(
         eligibility.blocking_reason ||
@@ -131,15 +143,23 @@ export function ClockInOutCard({
       return
     }
     if (action === 'WORK_ENDED') {
-      const pendingCloseout = myCloseouts.find(
+      if (closeoutsLoading || closeoutsFetching) {
+        await refetchCloseouts()
+      }
+      const latestCloseouts = (await refetchCloseouts()).data ?? myCloseouts
+      const pendingCloseout = latestCloseouts.find(
         (row) => row.project_id === pid && !isCloseoutSatisfied(row),
       )
       if (pendingCloseout) {
-        setCloseoutGateProjectId(pid)
-        setCloseoutGateOpen(true)
+        openCloseoutGate(pid)
         return
       }
-      if (!confirmAction('Clock out now? Paid hours will exclude break time.')) return
+      if (
+        !options?.skipConfirm &&
+        !confirmAction('Clock out now? Paid hours will exclude break time.')
+      ) {
+        return
+      }
     }
 
     setBusyAction(action)
@@ -163,14 +183,17 @@ export function ClockInOutCard({
           })
         }
       }
+      if (action === 'WORK_ENDED') pendingClockOutAfterCloseoutRef.current = false
     } catch (error) {
       const attendanceError = error as AttendanceActionError
       const result = attendanceError.result
       if (result) setLastResult(result)
       if (attendanceError.capturedLocation) setLastLocation(attendanceError.capturedLocation)
-      if (action === 'WORK_ENDED' && isCloseoutGateRejection(result)) {
-        setCloseoutGateProjectId(result?.project_id || pid)
-        setCloseoutGateOpen(true)
+      if (
+        action === 'WORK_ENDED' &&
+        (isCloseoutGateRejection(result) || /project closeout required/i.test(attendanceError.message || ''))
+      ) {
+        openCloseoutGate(result?.project_id || pid)
         setActionToken(newIdempotencyKey())
         return
       }
@@ -584,29 +607,33 @@ export function ClockInOutCard({
             <DialogTitle>PROJECT CLOSEOUT REQUIRED</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 text-sm">
+            <p>You are responsible for today&apos;s project closeout.</p>
+            <p>Before clocking out, complete:</p>
             {(() => {
               const row = myCloseouts.find((item) => item.project_id === closeoutGateProjectId)
               const checklist = closeoutChecklistFromRow(row)
-              const mark = (ok: boolean) => (ok ? '✓' : '✕')
+              const mark = (ok: boolean, label: string) => (
+                <li>
+                  {ok ? '✓' : '✕'} {label}{' '}
+                  <span className="text-muted-foreground">
+                    ({ok ? 'complete' : 'incomplete'})
+                  </span>
+                </li>
+              )
               return (
                 <>
                   <div>
                     <p className="font-medium">Daily Project Update</p>
-                    <ul className="mt-1 space-y-0.5 text-muted-foreground">
-                      <li>
-                        {mark(checklist.workCompleted)} Work completed
-                      </li>
-                      <li>
-                        {mark(checklist.nextWorkdayPlan)} Next workday plan
-                      </li>
-                      <li>✓ Client visibility selected</li>
+                    <ul className="mt-1 space-y-0.5">
+                      {mark(checklist.workCompleted, 'What was completed today')}
+                      {mark(checklist.nextWorkdayPlan, 'What is planned next')}
                     </ul>
                   </div>
                   <div>
                     <p className="font-medium">Next Workday Prep</p>
-                    <ul className="mt-1 space-y-0.5 text-muted-foreground">
-                      <li>{mark(checklist.materials)} Materials</li>
-                      <li>{mark(checklist.tools)} Tools</li>
+                    <ul className="mt-1 space-y-0.5">
+                      {mark(checklist.materials, 'Materials needed')}
+                      {mark(checklist.tools, 'Tools needed')}
                     </ul>
                   </div>
                 </>
@@ -634,7 +661,13 @@ export function ClockInOutCard({
           onOpenChange={setCloseoutFormOpen}
           onCompleted={() => {
             setCloseoutFormOpen(false)
-            toast.success('Closeout saved. You can clock out now.')
+            void refetchCloseouts()
+            if (pendingClockOutAfterCloseoutRef.current) {
+              toast.success('Closeout saved. Clocking out…')
+              void runAction('WORK_ENDED', { skipConfirm: true })
+            } else {
+              toast.success('Closeout saved. You can clock out now.')
+            }
           }}
         />
       ) : null}
