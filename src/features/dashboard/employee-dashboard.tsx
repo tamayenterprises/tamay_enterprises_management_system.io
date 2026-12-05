@@ -5,6 +5,7 @@ import { ClockInOutCard } from '@/features/attendance/clock-card'
 import { useProjects } from '@/features/data/hooks'
 import { canHaveWorkSchedule } from '@/features/schedule/hooks'
 import { MyWorkStatusCard } from '@/features/workforce/status-cards'
+import { CloseoutDashboardCard } from '@/features/closeout/closeout-dashboard-card'
 import { AttentionCard } from '@/features/dashboard/attention-card'
 import { TodayHeroCard } from '@/features/dashboard/today-hero-card'
 import { UpNextCard } from '@/features/dashboard/up-next-card'
@@ -67,8 +68,9 @@ export function EmployeeDashboard() {
         </div>
 
         <div className="contents lg:flex lg:flex-col lg:gap-4">
-          <div className="order-2">
+          <div className="order-2 space-y-3">
             <ClockInOutCard compact moreOptions={<MyWorkStatusCard inline />} />
+            <CloseoutDashboardCard />
           </div>
           <div className="order-4">
             <AttentionCard />

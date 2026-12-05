@@ -99,6 +99,34 @@ export type AttendanceValidationResult =
   | 'rejected_invalid_transition'
   | 'rejected_duplicate'
   | 'rejected_other'
+  | 'rejected_project_closeout_required'
+
+export interface DailyProjectCloseout {
+  id: string
+  organization_id: string
+  project_id: string
+  work_date: string
+  responsible_profile_id: string | null
+  work_completed: string | null
+  next_workday_plan: string | null
+  materials_needed: string | null
+  no_materials_needed: boolean
+  tools_needed: string | null
+  no_tools_needed: boolean
+  issues_notes: string | null
+  no_issues: boolean
+  project_note_id: string | null
+  completed_at: string | null
+  completed_by: string | null
+  override_at: string | null
+  override_by: string | null
+  override_reason: string | null
+  created_at: string
+  updated_at: string
+  project?: Pick<Project, 'id' | 'name'> | null
+  responsible?: DirectoryProfile | null
+  override_approver?: DirectoryProfile | null
+}
 export type ExceptionRequestStatus =
   | 'pending'
   | 'under_review'
@@ -846,6 +874,8 @@ export interface AttendanceActionResult {
   paid_hours?: number | null
   break_seconds?: number | null
   total_hours?: number | null
+  closeout_required?: boolean
+  project_id?: string | null
 }
 
 export type WorkerStatusAction =
@@ -1208,6 +1238,16 @@ export interface Database {
           Fk<'work_order_offers_subcontractor_id_fkey', 'subcontractor_id', 'profiles'>,
         ]
       >
+      daily_project_closeouts: Table<
+        DailyProjectCloseout,
+        [
+          Fk<'daily_project_closeouts_project_id_fkey', 'project_id', 'projects'>,
+          Fk<'daily_project_closeouts_responsible_profile_id_fkey', 'responsible_profile_id', 'profiles'>,
+          Fk<'daily_project_closeouts_completed_by_fkey', 'completed_by', 'profiles'>,
+          Fk<'daily_project_closeouts_override_by_fkey', 'override_by', 'profiles'>,
+          Fk<'daily_project_closeouts_project_note_id_fkey', 'project_note_id', 'project_notes'>,
+        ]
+      >
       subcontractor_profiles: Table<
         SubcontractorCompanyProfile,
         [Fk<'subcontractor_profiles_profile_id_fkey', 'profile_id', 'profiles'>]
@@ -1242,6 +1282,41 @@ export interface Database {
       get_worker_eligibility: Rpc
       set_worker_status: Rpc
       admin_clock_out_worker: Rpc<{ p_user_id: string; p_note?: string | null }, { ok: boolean; clocked_out: boolean; message: string }>
+      set_daily_update_responsible: Rpc<
+        { p_project_id: string; p_profile_id: string; p_work_date?: string | null },
+        DailyProjectCloseout
+      >
+      clear_daily_update_responsible: Rpc<
+        { p_project_id: string; p_work_date?: string | null },
+        DailyProjectCloseout
+      >
+      complete_daily_project_closeout: Rpc<
+        {
+          p_project_id: string
+          p_work_completed: string
+          p_next_workday_plan: string
+          p_materials_needed?: string | null
+          p_no_materials_needed?: boolean
+          p_tools_needed?: string | null
+          p_no_tools_needed?: boolean
+          p_issues_notes?: string | null
+          p_no_issues?: boolean
+          p_project_note_id?: string | null
+          p_work_date?: string | null
+        },
+        DailyProjectCloseout
+      >
+      override_daily_project_closeout: Rpc<
+        {
+          p_project_id: string
+          p_reason: string
+          p_work_date?: string | null
+          p_profile_id?: string | null
+        },
+        DailyProjectCloseout
+      >
+      closeout_blocks_work_ended: Rpc<{ p_user_id: string; p_project_id: string }, boolean>
+      app_work_date: Rpc<{ p_at?: string | null }, string>
       run_certification_maintenance: Rpc
       subcontractor_requirement_items: Rpc<{ p_profile_id: string }, SubcontractorRequirementItem[]>
       subcontractor_readiness: Rpc<{ p_profile_ids: string[] }, SubcontractorReadiness[]>

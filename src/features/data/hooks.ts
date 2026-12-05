@@ -14,6 +14,15 @@ export {
   useDeleteCertification,
   useUpdateCertification,
 } from '@/features/data/certifications'
+export {
+  useClearDailyUpdateResponsible,
+  useCompleteDailyProjectCloseout,
+  useMyDailyCloseoutsToday,
+  useOverrideDailyProjectCloseout,
+  usePreviousDailyCloseout,
+  useProjectDailyCloseout,
+  useSetDailyUpdateResponsible,
+} from '@/features/data/daily-project-closeouts'
 export { useDashboardData } from '@/features/data/dashboard'
 export {
   createDocumentSignedUrl,

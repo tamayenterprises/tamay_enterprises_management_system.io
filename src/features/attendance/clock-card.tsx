@@ -24,9 +24,15 @@ import {
   type AttendanceActionError,
   type CapturedAttendanceLocation,
 } from '@/features/attendance/hooks'
-import { useProjects, useWorkerEligibility } from '@/features/data/hooks'
+import { useMyDailyCloseoutsToday, useProjects, useWorkerEligibility } from '@/features/data/hooks'
 import { useAuth } from '@/features/auth/auth-hooks'
+import { ProjectCloseoutForm } from '@/features/closeout/closeout-form'
 import { DashboardSectionTitle } from '@/features/dashboard/dashboard-section-title'
+import {
+  CLOSEOUT_CLOCK_IN_REMINDER,
+  isCloseoutGateRejection,
+  isCloseoutSatisfied,
+} from '@/lib/daily-project-closeout'
 import {
   actionButtonLabel,
   formatBreakDuration,
@@ -58,11 +64,15 @@ export function ClockInOutCard({
   const historyList = useListPreview(history, history.length)
   const { data: projects = [] } = useProjects({ assignedOnly: true })
   const { data: eligibilityRpc } = useWorkerEligibility(profile?.id)
+  const { data: myCloseouts = [] } = useMyDailyCloseoutsToday()
   const recordAction = useRecordAttendanceAction()
   const submitException = useSubmitExceptionRequest()
 
   const [projectId, setProjectId] = useState<string>('')
   const [busyAction, setBusyAction] = useState<AttendanceActionType | null>(null)
+  const [closeoutGateOpen, setCloseoutGateOpen] = useState(false)
+  const [closeoutFormOpen, setCloseoutFormOpen] = useState(false)
+  const [closeoutGateProjectId, setCloseoutGateProjectId] = useState<string | null>(null)
   const [exceptionOpen, setExceptionOpen] = useState(false)
   const [exceptionAction, setExceptionAction] = useState<AttendanceActionType>('WORK_STARTED')
   const [exceptionText, setExceptionText] = useState('')
@@ -120,6 +130,14 @@ export function ClockInOutCard({
       return
     }
     if (action === 'WORK_ENDED') {
+      const pendingCloseout = myCloseouts.find(
+        (row) => row.project_id === pid && !isCloseoutSatisfied(row),
+      )
+      if (pendingCloseout) {
+        setCloseoutGateProjectId(pid)
+        setCloseoutGateOpen(true)
+        return
+      }
       if (!confirmAction('Clock out now? Paid hours will exclude break time.')) return
     }
 
@@ -134,12 +152,27 @@ export function ClockInOutCard({
       setLastResult(result)
       setActionToken(newIdempotencyKey())
       toast.success(`${actionButtonLabel(action)} recorded`)
-      if (action === 'WORK_STARTED') setProjectId(pid)
+      if (action === 'WORK_STARTED') {
+        setProjectId(pid)
+        const responsible = myCloseouts.find((row) => row.project_id === pid)
+        if (responsible && !isCloseoutSatisfied(responsible)) {
+          toast.message('Daily Update Responsible', {
+            description: CLOSEOUT_CLOCK_IN_REMINDER,
+            duration: 8000,
+          })
+        }
+      }
     } catch (error) {
       const attendanceError = error as AttendanceActionError
       const result = attendanceError.result
       if (result) setLastResult(result)
       if (attendanceError.capturedLocation) setLastLocation(attendanceError.capturedLocation)
+      if (action === 'WORK_ENDED' && isCloseoutGateRejection(result)) {
+        setCloseoutGateProjectId(result?.project_id || pid)
+        setCloseoutGateOpen(true)
+        setActionToken(newIdempotencyKey())
+        return
+      }
       const message =
         attendanceError.message ||
         (error instanceof Error && error.message
@@ -543,6 +576,45 @@ export function ClockInOutCard({
           </DialogContent>
         </Dialog>
       </CardContent>
+
+      <Dialog open={closeoutGateOpen} onOpenChange={setCloseoutGateOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>PROJECT CLOSEOUT REQUIRED</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 text-sm">
+            <p>Before clocking out, please complete:</p>
+            <ul className="list-disc space-y-0.5 pl-5 text-muted-foreground">
+              <li>Daily Update</li>
+              <li>Next Workday Plan</li>
+              <li>Materials / Tools Needed</li>
+            </ul>
+            <Button
+              className="min-h-11 w-full"
+              onClick={() => {
+                if (!closeoutGateProjectId) return
+                setCloseoutGateOpen(false)
+                setCloseoutFormOpen(true)
+              }}
+            >
+              Complete Project Closeout
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {closeoutGateProjectId ? (
+        <ProjectCloseoutForm
+          projectId={closeoutGateProjectId}
+          projectName={projects.find((p) => p.id === closeoutGateProjectId)?.name}
+          open={closeoutFormOpen}
+          onOpenChange={setCloseoutFormOpen}
+          onCompleted={() => {
+            setCloseoutFormOpen(false)
+            toast.success('Closeout saved. You can clock out now.')
+          }}
+        />
+      ) : null}
     </Card>
   )
 }

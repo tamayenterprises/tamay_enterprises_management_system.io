@@ -60,7 +60,15 @@ import { ProjectContactSection } from '@/features/projects/project-contact-secti
 import { FindNearbyLink } from '@/features/nearby/find-nearby-link'
 import { splitWorkerAssignments } from '@/features/projects/project-people'
 import { useSubcontractorReadiness } from '@/features/subcontractors/hooks'
+import {
+  DailyUpdateResponsibleControls,
+  ManagementCloseoutStatusCard,
+} from '@/features/closeout/management-closeout-panel'
+import { PreviousWorkdayUpdate } from '@/features/closeout/previous-workday-update'
+import { ProjectCloseoutForm } from '@/features/closeout/closeout-form'
 import { ProjectWorkOrdersSection } from '@/features/work-orders/project-work-orders-section'
+import { useMyDailyCloseoutsToday } from '@/features/data/hooks'
+import { isCloseoutSatisfied } from '@/lib/daily-project-closeout'
 
 export function ProjectDetailPage() {
   const { projectId } = useParams()
@@ -77,6 +85,7 @@ export function ProjectDetailPage() {
   const { data: warrantyAudit = [] } = useProjectWarrantyAudit(projectId)
   const { data: workers = [] } = useProfiles({ role: ['employee', 'subcontractor', 'project_manager'] })
   const { data: clients = [] } = useProfiles({ role: 'client' })
+  const { data: myCloseouts = [] } = useMyDailyCloseoutsToday()
   const updateProject = useUpdateProject(projectId ?? '')
   const archiveProject = useArchiveProject()
   const restoreProject = useRestoreProject()
@@ -474,6 +483,15 @@ export function ProjectDetailPage() {
 
         <div className="space-y-6">
           {canManage ? <ProjectWorkOrdersSection projectId={project.id} /> : null}
+          {canManage ? (
+            <ManagementCloseoutStatusCard projectId={project.id} assignments={workerAssignments} />
+          ) : null}
+          {myCloseouts.some(
+            (row) => row.project_id === project.id && !isCloseoutSatisfied(row),
+          ) ? (
+            <ProjectCloseoutForm projectId={project.id} projectName={project.name} />
+          ) : null}
+          <PreviousWorkdayUpdate projectId={project.id} />
           <Card>
             <CardHeader>
               <CardTitle>People on this project</CardTitle>
@@ -566,6 +584,14 @@ export function ProjectDetailPage() {
                               {assignment.profile ? roleLabel(assignment.profile.role) : '—'} · assigned{' '}
                               {formatRelative(assignment.assigned_at)}
                             </p>
+                            {canManage ? (
+                              <div className="mt-2">
+                                <DailyUpdateResponsibleControls
+                                  projectId={project.id}
+                                  assignment={assignment}
+                                />
+                              </div>
+                            ) : null}
                           </div>
                           {canManage ? (
                             <Button
