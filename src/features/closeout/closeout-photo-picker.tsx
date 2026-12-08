@@ -11,10 +11,12 @@ export function CloseoutPhotoPicker({
   photos,
   onChange,
   disabled,
+  helpText = 'Add several project photos. Uses the existing Project Updates photo system.',
 }: {
   photos: File[]
   onChange: (photos: File[]) => void
   disabled?: boolean
+  helpText?: string
 }) {
   const previews = useMemo(() => photos.map((photo) => URL.createObjectURL(photo)), [photos])
   useEffect(() => () => previews.forEach((url) => URL.revokeObjectURL(url)), [previews])
@@ -22,9 +24,7 @@ export function CloseoutPhotoPicker({
   return (
     <div className="space-y-2">
       <p className="text-sm font-medium">Photos</p>
-      <p className="text-xs text-muted-foreground">
-        Add several project photos. Uses the existing Project Updates photo system.
-      </p>
+      <p className="text-xs text-muted-foreground">{helpText}</p>
       {photos.length > 0 ? (
         <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
           {photos.map((photo, index) => (

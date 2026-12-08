@@ -129,6 +129,51 @@ export interface DailyProjectCloseout {
   responsible?: DirectoryProfile | null
   override_approver?: DirectoryProfile | null
 }
+
+/** Fixed MVP categories for Project Materials & Finishes. */
+export type MaterialFinishCategory =
+  | 'paint'
+  | 'cabinets'
+  | 'countertops'
+  | 'tile'
+  | 'grout_caulk'
+  | 'flooring'
+  | 'stain_wood_finish'
+  | 'plumbing_fixtures'
+  | 'lighting_electrical'
+  | 'hardware'
+  | 'exterior_finish'
+  | 'other'
+
+export interface ProjectMaterialFinishPhoto {
+  id: string
+  organization_id: string
+  material_finish_id: string
+  storage_path: string
+  uploaded_by: string | null
+  created_at: string
+}
+
+export interface ProjectMaterialFinish {
+  id: string
+  organization_id: string
+  project_id: string
+  category: MaterialFinishCategory
+  room_location: string
+  product_name: string | null
+  manufacturer_brand: string | null
+  color_finish: string | null
+  product_sku_model: string | null
+  supplier: string | null
+  notes: string | null
+  visible_to_client: boolean
+  added_by: string | null
+  created_at: string
+  updated_at: string
+  archived_at: string | null
+  added_by_profile?: DirectoryProfile | null
+  photos?: ProjectMaterialFinishPhoto[]
+}
 export type ExceptionRequestStatus =
   | 'pending'
   | 'under_review'
@@ -1253,6 +1298,24 @@ export interface Database {
             'internal_project_note_id',
             'project_notes'
           >,
+        ]
+      >
+      project_material_finishes: Table<
+        ProjectMaterialFinish,
+        [
+          Fk<'project_material_finishes_project_id_fkey', 'project_id', 'projects'>,
+          Fk<'project_material_finishes_added_by_fkey', 'added_by', 'profiles'>,
+        ]
+      >
+      project_material_finish_photos: Table<
+        ProjectMaterialFinishPhoto,
+        [
+          Fk<
+            'project_material_finish_photos_material_finish_id_fkey',
+            'material_finish_id',
+            'project_material_finishes'
+          >,
+          Fk<'project_material_finish_photos_uploaded_by_fkey', 'uploaded_by', 'profiles'>,
         ]
       >
       subcontractor_profiles: Table<

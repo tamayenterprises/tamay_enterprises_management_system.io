@@ -52,6 +52,14 @@ export {
   useWorkerStatusHistory,
 } from '@/features/data/people'
 export {
+  createMaterialFinishPhotoSignedUrl,
+  useArchiveMaterialFinish,
+  useCreateMaterialFinish,
+  useDeleteMaterialFinishPhoto,
+  useProjectMaterialFinishes,
+  useUpdateMaterialFinish,
+} from '@/features/data/material-finishes'
+export {
   createUpdatePhotoSignedUrl,
   useArchiveProject,
   useCreateProject,

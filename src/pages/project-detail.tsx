@@ -66,6 +66,7 @@ import {
 import { PreviousWorkdayUpdate } from '@/features/closeout/previous-workday-update'
 import { ProjectCloseoutForm } from '@/features/closeout/closeout-form'
 import { ProjectWorkOrdersSection } from '@/features/work-orders/project-work-orders-section'
+import { ProjectMaterialFinishesSection } from '@/features/projects/material-finishes-section'
 import { useMyDailyCloseoutsToday } from '@/features/data/hooks'
 import { isCloseoutSatisfied } from '@/lib/daily-project-closeout'
 
@@ -427,6 +428,16 @@ export function ProjectDetailPage() {
           ) : null}
 
           <ProjectUpdates projectId={project.id} />
+
+          <ProjectMaterialFinishesSection
+            projectId={project.id}
+            viewerRole={profile?.role}
+            canEdit={Boolean(
+              canManage ||
+                (isAssignedToProject &&
+                  (profile?.role === 'employee' || profile?.role === 'project_manager')),
+            )}
+          />
 
           {showReceipts ? (
             <ProjectFinancePanel

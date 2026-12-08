@@ -11,6 +11,7 @@ import { ClientProjectMediaLists } from '@/features/client/project-media-lists'
 import { ClientProjectPayments } from '@/features/client/project-payments'
 import { ClientProjectSummaryCards } from '@/features/client/project-summary-cards'
 import { ClientProjectUpdates } from '@/features/client/project-updates'
+import { ClientMaterialFinishes } from '@/features/client/material-finishes'
 import {
   useDocuments,
   usePostProjectDocumentsToThread,
@@ -333,8 +334,9 @@ export function ClientProjectDetailPage() {
           <div className="order-4 space-y-3">{mediaColumn}</div>
         </div>
 
-        <div className="order-3 lg:col-start-1 lg:row-start-1">
+        <div className="order-3 space-y-4 lg:col-start-1 lg:row-start-1">
           <ClientProjectUpdates projectId={project.id} />
+          <ClientMaterialFinishes projectId={project.id} />
         </div>
       </div>
     </div>
