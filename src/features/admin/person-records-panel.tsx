@@ -270,7 +270,7 @@ function PersonRecordsLists({ profileId }: { profileId: string }) {
                       variant="destructive"
                       disabled={deleteCertification.isPending}
                       onClick={async () => {
-                        if (!confirmAction(`Remove certification "${cert.name}"? This cannot be undone.`)) return
+                        if (!confirmAction(`Remove certification "${cert.name}"? This record will be moved to Recovery Center and can be restored by authorized management.`)) return
                         try {
                           const { fileWarning } = await deleteCertification.mutateAsync(cert)
                           toast.success('Certification removed')
@@ -331,7 +331,7 @@ function PersonRecordsLists({ profileId }: { profileId: string }) {
                       variant="destructive"
                       disabled={deleteDocument.isPending}
                       onClick={async () => {
-                        if (!confirmAction(`Remove "${doc.name}"? This cannot be undone.`)) return
+                        if (!confirmAction(`Remove "${doc.name}"? This record will be moved to Recovery Center and can be restored by authorized management.`)) return
                         try {
                           await deleteDocument.mutateAsync(doc)
                           toast.success('Document removed')

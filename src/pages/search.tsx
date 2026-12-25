@@ -19,7 +19,7 @@ export function SearchPage() {
       const [employees, projects, documents] = await Promise.all([
         listProfiles({ search: q }),
         supabase.from('projects').select('id, name, location, status').ilike('name', `%${safeQ}%`).limit(10),
-        supabase.from('documents').select('id, name, category').ilike('name', `%${safeQ}%`).limit(10),
+        supabase.from('documents').select('id, name, category').is('recovered_at', null).ilike('name', `%${safeQ}%`).limit(10),
       ])
 
       if (projects.error) throw projects.error

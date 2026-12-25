@@ -11,6 +11,7 @@ import { LoadingState } from '@/components/ui/loading-state'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PersonRecordsPanel, PersonnelUploadButton } from '@/features/admin/person-records-panel'
 import { ProjectManagerPageAccess } from '@/features/admin/pm-page-access'
+import { RecoveryAdministratorAccess } from '@/features/admin/recovery-admin-access'
 import { ProfileAssignmentsPanel } from '@/features/admin/profile-assignments-panel'
 import { useAuth } from '@/features/auth/auth-hooks'
 import {
@@ -287,13 +288,13 @@ export function AdminPage() {
                 onToggleRemove={async () => {
                   const name = fullName(user.first_name, user.last_name)
                   if (user.archived_at) {
-                    if (!confirmAction(`Restore ${name}? They stay unassigned until you assign projects again.`)) {
+                    if (!confirmAction(`Restore ${name}? The profile returns, but login stays off until you activate the account. They stay unassigned until you assign projects again.`)) {
                       return
                     }
                     try {
                       const result = await setAccess.mutateAsync({ id: user.id, archived: false })
                       if (result.loginWarning) toast.message(result.loginWarning)
-                      else toast.success('User restored')
+                      else toast.success('User restored. Activate the account separately to restore login.')
                     } catch (error) {
                       toast.error(error instanceof Error ? error.message : 'Restore failed')
                     }
@@ -527,6 +528,7 @@ function UserRow({
         </div>
       ) : null}
       {user.role === 'project_manager' && showPageAccess ? <ProjectManagerPageAccess user={user} /> : null}
+      {user.role === 'project_manager' || user.role === 'admin' ? <RecoveryAdministratorAccess user={user} /> : null}
       {user.role !== 'client' ? <PersonRecordsPanel profileId={user.id} personLabel={personLabel} /> : null}
     </div>
   )

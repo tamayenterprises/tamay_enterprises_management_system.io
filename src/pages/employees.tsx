@@ -105,7 +105,7 @@ export function EmployeesPage() {
                 const name = fullName(employee.first_name, employee.last_name)
                 if (
                   !confirmAction(
-                    `Remove ${name}? They will be archived, deactivated, and unassigned from all projects. You can restore them later.`,
+                    `Remove ${name}? This record will be moved to Recovery Center and can be restored by authorized management. They will be deactivated and unassigned from all projects.`,
                   )
                 ) {
                   return
@@ -288,7 +288,7 @@ function EmployeeCard({
           <Dialog open={statusOpen} onOpenChange={setStatusOpen}>
             <DialogTrigger asChild>
               <Button size="sm" variant="outline">
-                {employee.is_active ? 'Deactivate' : 'Activate Worker'}
+                {employee.archived_at ? 'Worker status' : employee.is_active ? 'Deactivate' : 'Activate Worker'}
               </Button>
             </DialogTrigger>
             <DialogContent>
@@ -309,7 +309,7 @@ function EmployeeCard({
                 />
               </div>
               <div className="flex flex-wrap gap-2">
-                {!employee.is_active ? (
+                {!employee.archived_at && !employee.is_active ? (
                   <Button
                     disabled={setStatus.isPending || statusReason.trim().length < 3}
                     onClick={async () => {
@@ -330,7 +330,7 @@ function EmployeeCard({
                   >
                     Activate Worker
                   </Button>
-                ) : (
+                ) : employee.is_active ? (
                   <Button
                     variant="outline"
                     disabled={setStatus.isPending || statusReason.trim().length < 3}
@@ -351,7 +351,7 @@ function EmployeeCard({
                   >
                     Deactivate
                   </Button>
-                )}
+                ) : null}
                 {employee.archived_at ? (
                   <Button
                     variant="secondary"
@@ -364,7 +364,7 @@ function EmployeeCard({
                           reason: statusReason.trim(),
                         })
                         if (result.loginWarning) toast.message(result.loginWarning)
-                        else toast.success('Worker restored and reactivated')
+                        else toast.success('Worker restored. Activate the account separately to restore login.')
                         setStatusOpen(false)
                         setStatusReason('')
                       } catch (error) {

@@ -625,7 +625,8 @@ export function useHardDeleteProject() {
 
   return useMutation({
     mutationFn: async (projectId: string) => {
-      // Best-effort: remove storage objects linked to this project before DB cascade.
+      // Keep files until the database accepts the permanent delete. A refused
+      // delete (protected financial history) must not destroy attachments first.
       const { data: docs } = await supabase
         .from('documents')
         .select('storage_path')
@@ -634,11 +635,6 @@ export function useHardDeleteProject() {
       const paths = (docs ?? [])
         .map((doc) => doc.storage_path)
         .filter((path): path is string => Boolean(path))
-
-      if (paths.length > 0) {
-        await supabase.storage.from('project-files').remove(paths)
-        await supabase.storage.from('documents').remove(paths)
-      }
 
       const { data, error } = await supabase.rpc('admin_hard_delete_project', {
         p_project_id: projectId,
@@ -650,6 +646,11 @@ export function useHardDeleteProject() {
           )
         }
         throw error
+      }
+
+      if (paths.length > 0) {
+        await supabase.storage.from('project-files').remove(paths)
+        await supabase.storage.from('documents').remove(paths)
       }
       return data as { ok: boolean; id: string; name: string }
     },

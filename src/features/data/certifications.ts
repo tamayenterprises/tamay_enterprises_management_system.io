@@ -20,6 +20,7 @@ export function useCertifications(filters?: {
       let query = supabase
         .from('certifications')
         .select(`*, profile:profiles!profile_id(${PROFILE_DIRECTORY_COLUMNS})`)
+        .is('recovered_at', null)
         .order('expiration_date', { ascending: true, nullsFirst: false })
 
       if (filters?.status) query = query.eq('status', filters.status)
@@ -41,18 +42,6 @@ export function useCertifications(filters?: {
 export function certificationProofPath(workerId: string, fileName: string, now = Date.now()) {
   const safeName = fileName.replace(/[^\w.\-()+ ]+/g, '_')
   return `${workerId}/certifications/${now}-${safeName}`
-}
-
-/** Shown when the record changed but an old proof file could not be deleted from Storage. */
-export const PROOF_FILE_CLEANUP_WARNING =
-  'The old proof file could not be deleted from storage. Ask an admin to remove it from the worker’s documents.'
-
-async function removeProofFile(path: string | null | undefined): Promise<string | undefined> {
-  if (!path || path.startsWith('http://') || path.startsWith('https://')) return undefined
-  const { data, error } = await supabase.storage.from('documents').remove([path])
-  // Storage reports a denied delete as success with no removed objects.
-  if (error || !data || data.length === 0) return PROOF_FILE_CLEANUP_WARNING
-  return undefined
 }
 
 async function attachProof(certification: Pick<Certification, 'id' | 'profile_id'>, file: File) {
@@ -166,15 +155,13 @@ export function useUpdateCertification() {
       if (error) throw error
       let certification = data as Certification
 
-      let fileWarning: string | undefined
       if (file) {
-        const previousPath = await attachProof(certification, file)
-        fileWarning = await removeProofFile(previousPath)
+        await attachProof(certification, file)
         queryClient.invalidateQueries({ queryKey: ['documents'] })
         const { data: refreshed } = await supabase.from('certifications').select('*').eq('id', id).single()
         if (refreshed) certification = refreshed as Certification
       }
-      return { certification, fileWarning }
+      return { certification }
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['certifications'] }),
   })
@@ -185,11 +172,11 @@ export function useDeleteCertification() {
 
   return useMutation({
     mutationFn: async (cert: Pick<Certification, 'id'>): Promise<{ fileWarning?: string }> => {
-      const { data: proofPath, error } = await supabase.rpc('remove_certification', {
+      const { error } = await supabase.rpc('remove_certification', {
         p_certification_id: cert.id,
       })
       if (error) throw error
-      return { fileWarning: await removeProofFile(proofPath) }
+      return {}
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['certifications'] })

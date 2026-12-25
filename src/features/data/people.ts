@@ -10,7 +10,7 @@ import type { Profile, RoleOption, UserRole } from '@/types/database'
 function loginAccessWarning(error: unknown) {
   const message = error instanceof Error ? error.message : String(error ?? '')
   if (message.toLowerCase().includes('failed to send a request to the edge function')) {
-    return 'The person was updated in Tamay, but sign-in could not be unlocked yet. Try Restore again in a few minutes.'
+    return 'The person was updated in Tamay, but sign-in could not be unlocked yet. Try Activate again in a few minutes.'
   }
   return message || 'The person was updated, but login access could not be changed.'
 }
@@ -204,14 +204,24 @@ export function useAdminSetUserAccess() {
       approvalStatus?: Profile['approval_status']
     }) => {
       const payload: Record<string, unknown> = {}
-      if (typeof isActive === 'boolean') payload.is_active = isActive
+      if (typeof isActive === 'boolean') {
+        const current = await fetchProfile(id)
+        if (isActive && current.archived_at) {
+          throw new Error('Restore the archived profile before activating the account.')
+        }
+        payload.is_active = isActive
+      }
       if (typeof archived === 'boolean') {
         payload.archived_at = archived ? new Date().toISOString() : null
-        payload.is_active = !archived
+        if (archived) payload.is_active = false
       }
       if (approvalStatus) {
+        const current = await fetchProfile(id)
+        if (approvalStatus === 'approved' && current.archived_at) {
+          throw new Error('Restore the archived profile before approving or activating the account.')
+        }
         payload.approval_status = approvalStatus
-        if (approvalStatus === 'approved') payload.is_active = true
+        if (approvalStatus === 'approved' && !current.archived_at) payload.is_active = true
       }
 
       const { error } = await supabase.from('profiles').update(payload).eq('id', id)
@@ -228,8 +238,14 @@ export function useAdminSetUserAccess() {
         )
         loginWarning = await setWorkerLoginAccess(id, 'lock')
       }
-      if (archived === false) {
-        loginWarning = await setWorkerLoginAccess(id, 'unlock')
+      if (isActive === false || approvalStatus === 'rejected') {
+        loginWarning = await setWorkerLoginAccess(id, 'lock')
+      }
+      if (isActive === true || approvalStatus === 'approved') {
+        const updated = await fetchProfile(id)
+        if (updated.approval_status === 'approved' && updated.is_active && !updated.archived_at) {
+          loginWarning = await setWorkerLoginAccess(id, 'unlock')
+        }
       }
 
       if (profile?.organization_id) {
@@ -299,14 +315,7 @@ export function useSetWorkerStatus() {
         }
       }
 
-      let data = await runStatus(action)
-      if (action === 'restore') {
-        try {
-          data = await runStatus('activate')
-        } catch {
-          // Restore already unarchived; activate can fail if they are not approved yet.
-        }
-      }
+      const data = await runStatus(action)
 
       let unassignedCount = 0
       let loginWarning: string | undefined
@@ -318,8 +327,14 @@ export function useSetWorkerStatus() {
         )
         loginWarning = await setWorkerLoginAccess(workerId, 'lock')
       }
-      if (action === 'restore' || action === 'activate') {
-        loginWarning = await setWorkerLoginAccess(workerId, 'unlock')
+      if (action === 'deactivate') {
+        loginWarning = await setWorkerLoginAccess(workerId, 'lock')
+      }
+      if (action === 'activate' || action === 'approve') {
+        const updated = await fetchProfile(workerId)
+        if (updated.approval_status === 'approved' && updated.is_active && !updated.archived_at) {
+          loginWarning = await setWorkerLoginAccess(workerId, 'unlock')
+        }
       }
 
       return {

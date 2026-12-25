@@ -48,6 +48,7 @@ export function useWorkSchedule(from: string, to: string) {
       const { data, error } = await supabase
         .from('work_schedule_entries')
         .select(MANAGEMENT_ENTRY_SELECT)
+        .is('recovered_at', null)
         .gte('work_date', from)
         .lte('work_date', to)
         .order('work_date', { ascending: true })

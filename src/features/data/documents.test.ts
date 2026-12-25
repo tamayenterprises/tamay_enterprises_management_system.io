@@ -16,6 +16,7 @@ const download = vi.fn()
 const upload = vi.fn()
 const removeObjects = vi.fn()
 const deleteResult = vi.fn()
+const recoverRpc = vi.fn()
 const insertCalls: Array<{ returning: boolean }> = []
 let profile: { id: string; role: string; organization_id: string } | null = null
 
@@ -28,6 +29,7 @@ vi.mock('@/lib/uploads', () => ({
 vi.mock('@/lib/supabase', () => ({
   supabase: {
     storage: { from: () => ({ createSignedUrl, download, upload, remove: removeObjects }) },
+    rpc: (...args: unknown[]) => recoverRpc(...args),
     from: () => ({
       delete: () => ({ eq: () => ({ select: async () => deleteResult() }) }),
       insert: (row: Record<string, unknown>) => {
@@ -61,7 +63,7 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 beforeEach(() => {
-  for (const fn of [createSignedUrl, download, upload, removeObjects, deleteResult]) fn.mockReset()
+  for (const fn of [createSignedUrl, download, upload, removeObjects, deleteResult, recoverRpc]) fn.mockReset()
   upload.mockResolvedValue({ error: null })
   removeObjects.mockResolvedValue({ error: null })
   insertCalls.length = 0
@@ -93,18 +95,23 @@ describe('createDocumentSignedUrl', () => {
 })
 
 describe('useDeleteDocument', () => {
-  it('reports a refusal when row-level security deleted nothing (no false "removed")', async () => {
-    deleteResult.mockReturnValue({ data: [], error: null })
+  it('reports a refusal when recovery registration is denied', async () => {
+    recoverRpc.mockResolvedValue({ data: null, error: { message: 'You do not have permission to remove this file.' } })
     const { result } = renderHook(() => useDeleteDocument(), { wrapper })
     await expect(result.current.mutateAsync(restricted)).rejects.toThrow('You do not have permission to remove this file.')
     expect(removeObjects).not.toHaveBeenCalled()
   })
 
-  it('removes the stored file only after the row was really deleted', async () => {
-    deleteResult.mockReturnValue({ data: [{ id: 'd1' }], error: null })
+  it('moves the document to Recovery Center without deleting the stored file', async () => {
+    recoverRpc.mockResolvedValue({ data: { id: 'd1' }, error: null })
     const { result } = renderHook(() => useDeleteDocument(), { wrapper })
     await result.current.mutateAsync(restricted)
-    expect(removeObjects).toHaveBeenCalledWith([restricted.storage_path])
+    expect(recoverRpc).toHaveBeenCalledWith('recover_record', {
+      p_record_type: 'document',
+      p_record_id: 'd1',
+      p_reason: 'Removed from active documents',
+    })
+    expect(removeObjects).not.toHaveBeenCalled()
   })
 })
 

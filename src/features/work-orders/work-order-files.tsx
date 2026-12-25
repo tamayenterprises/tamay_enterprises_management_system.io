@@ -96,7 +96,7 @@ function RemoveButton({ file, compact = false }: { file: WorkOrderFileRecord; co
       className={compact ? 'h-7 w-full text-xs text-destructive' : undefined}
       disabled={remove.isPending}
       onClick={() => {
-        if (!confirmAction(`Remove "${file.name}" from this work order?`)) return
+        if (!confirmAction(`Remove "${file.name}" from this work order? This record will be moved to Recovery Center and can be restored by authorized management.`)) return
         remove
           .mutateAsync(file)
           .then(() => toast.success('File removed'))

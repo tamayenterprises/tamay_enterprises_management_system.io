@@ -101,7 +101,7 @@ export async function loadPaymentProofForViewing(
     .eq('id', paymentId)
     .maybeSingle()
   if (error) throw error
-  if (!payment?.proof_storage_path || payment.status === 'void') {
+  if (!payment?.proof_storage_path) {
     throw new Error('Payment proof is not available for this payment.')
   }
 
@@ -515,40 +515,16 @@ export function useVoidProjectPayment(projectId: string) {
   const { profile } = useAuth()
 
   return useMutation({
-    mutationFn: async (paymentId: string) => {
+    mutationFn: async (input: { paymentId: string; reason: string }) => {
       if (!profile?.id) throw new Error('Missing profile')
-      const { data: before } = await supabase
-        .from('project_payments')
-        .select('*')
-        .eq('id', paymentId)
-        .single()
-      if (!before) throw new Error('Payment not found')
+      const reason = input.reason.trim()
+      if (reason.length < 3) throw new Error('A void reason is required')
 
-      const { data, error } = await supabase
-        .from('project_payments')
-        .update({
-          status: 'void',
-          voided_at: new Date().toISOString(),
-          voided_by: profile.id,
-          updated_by: profile.id,
-          updated_at: new Date().toISOString(),
-          stripe_payment_link_active: false,
-        })
-        .eq('id', paymentId)
-        .select()
-        .single()
-      if (error) throw error
-
-      await writeAudit({
-        organizationId: before.organization_id,
-        projectId,
-        paymentId,
-        entityType: 'payment',
-        fieldName: 'status',
-        oldValue: before.status,
-        newValue: 'void',
-        changedBy: profile.id,
+      const { data, error } = await supabase.rpc('void_project_payment', {
+        p_payment_id: input.paymentId,
+        p_reason: reason,
       })
+      if (error) throw error
       return data as ProjectPayment
     },
     onSuccess: () => {

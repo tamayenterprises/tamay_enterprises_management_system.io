@@ -72,6 +72,7 @@ const ClientDocumentsPage = lazyNamed(() => import('@/pages/client-documents'), 
 const ClientNotificationsPage = lazyNamed(() => import('@/pages/client-notifications'), 'ClientNotificationsPage')
 const ProjectRequestsAdminPage = lazyNamed(() => import('@/pages/project-requests-admin'), 'ProjectRequestsAdminPage')
 const PaymentsPage = lazyNamed(() => import('@/pages/payments'), 'PaymentsPage')
+const RecoveryCenterPage = lazyNamed(() => import('@/pages/recovery-center'), 'RecoveryCenterPage')
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -199,6 +200,9 @@ export default function App() {
                       </Route>
                       <Route element={<PageAccessRoute page="payments" />}>
                         <Route path="/payments" element={<PaymentsPage />} />
+                      </Route>
+                      <Route element={<PageAccessRoute page="recovery-center" />}>
+                        <Route path="/recovery-center" element={<RecoveryCenterPage />} />
                       </Route>
                       <Route element={<PageAccessRoute page="clients" />}>
                         <Route path="/clients" element={<ClientsPage />} />

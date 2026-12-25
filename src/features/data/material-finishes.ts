@@ -18,9 +18,9 @@ const FINISH_SELECT = `
 
 function asFinish(row: unknown): ProjectMaterialFinish {
   const finish = row as ProjectMaterialFinish
-  const photos = [...(finish.photos ?? [])].sort(
-    (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
-  )
+  const photos = [...(finish.photos ?? [])]
+    .filter((photo) => !photo.recovered_at)
+    .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
   return { ...finish, photos }
 }
 
@@ -262,12 +262,12 @@ export function useDeleteMaterialFinishPhoto() {
       photo: ProjectMaterialFinishPhoto
       projectId: string
     }) => {
-      const { error } = await supabase
-        .from('project_material_finish_photos')
-        .delete()
-        .eq('id', photo.id)
+      const { error } = await supabase.rpc('recover_record', {
+        p_record_type: 'material_finish_photo',
+        p_record_id: photo.id,
+        p_reason: 'Material photo removed',
+      })
       if (error) throw error
-      await supabase.storage.from('project-files').remove([photo.storage_path])
       return { projectId }
     },
     onSuccess: (row) => {

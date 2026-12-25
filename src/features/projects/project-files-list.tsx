@@ -76,7 +76,7 @@ export function ProjectFilesList({ documents, viewer, focusDocId }: Props) {
   }
 
   async function remove(doc: DocumentRecord, done: string) {
-    if (!confirmAction(`Remove "${doc.name}"? This cannot be undone.`)) return
+    if (!confirmAction(`Remove "${doc.name}"? This record will be moved to Recovery Center and can be restored by authorized management.`)) return
     await run(async () => {
       await deleteDocument.mutateAsync(doc)
       toast.success(done)

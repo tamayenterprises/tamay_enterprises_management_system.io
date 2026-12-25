@@ -248,7 +248,7 @@ function ScheduleEntryForm({
 
   const handleDelete = async () => {
     if (!entry) return
-    if (!confirmAction('Cancel this scheduled work? Scheduled employees will be notified.')) return
+    if (!confirmAction('Cancel this scheduled work? This record will be moved to Recovery Center and can be restored by authorized management. Scheduled employees will be notified.')) return
     try {
       await remove.mutateAsync(entry.id)
       toast.success('Scheduled work cancelled')

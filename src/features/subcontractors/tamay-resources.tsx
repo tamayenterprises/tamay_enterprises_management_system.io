@@ -126,7 +126,7 @@ export function SharedResourcesManager() {
               key={doc.id}
               doc={doc}
               onRemove={() => {
-                if (!confirmAction(`Stop sharing "${doc.name}" with subcontractors?`)) return
+                if (!confirmAction(`Remove "${doc.name}"? This record will be moved to Recovery Center and can be restored by authorized management.`)) return
                 remove
                   .mutateAsync(doc)
                   .then(() => toast.success('Removed'))

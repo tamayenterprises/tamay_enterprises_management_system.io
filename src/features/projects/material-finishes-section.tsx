@@ -502,7 +502,7 @@ export function ProjectMaterialFinishesSection({
                                       ? () => {
                                           if (
                                             !confirmAction(
-                                              'Remove this photo from the material record?',
+                                              'This record will be moved to Recovery Center and can be restored by authorized management.',
                                             )
                                           ) {
                                             return
@@ -546,7 +546,7 @@ export function ProjectMaterialFinishesSection({
                                 className="min-h-11 w-full sm:w-auto"
                                 disabled={archiveFinish.isPending}
                                 onClick={() => {
-                                  if (!confirmAction('Archive this material record?')) return
+                                  if (!confirmAction('This record will be moved to Recovery Center and can be restored by authorized management.')) return
                                   void archiveFinish
                                     .mutateAsync({ id: row.id, projectId })
                                     .then(() => toast.success('Material archived'))

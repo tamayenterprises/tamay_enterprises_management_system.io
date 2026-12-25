@@ -11,6 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea'
 import { CompactAccordion } from '@/components/ui/compact-accordion'
 import { MobileListGate, SeeMoreButton } from '@/components/ui/see-more-button'
+import { RecoveryConfirmDialog } from '@/features/recovery/confirm-dialog'
+import { VOID_PAYMENT_CONFIRMATION } from '@/lib/recovery-center'
 import {
   useProjectFinancialAudit,
   useProjectPayments,
@@ -179,6 +181,7 @@ export function ProjectFinancePanel({
   const [receiptsExpanded, setReceiptsExpanded] = useState(false)
   const [expandedReceiptId, setExpandedReceiptId] = useState<string | null>(null)
   const [paymentsExpanded, setPaymentsExpanded] = useState(false)
+  const [voidTarget, setVoidTarget] = useState<ProjectPayment | null>(null)
   const paymentList = useListPreview(payments, projectId)
   const receiptList = useListPreview(receipts, projectId)
 
@@ -467,21 +470,7 @@ export function ProjectFinancePanel({
                     setPaymentForm(paymentToForm(payment))
                     setPaymentOpen(true)
                   }}
-                  onVoid={async () => {
-                    if (
-                      !confirmAction(
-                        'Void this payment? It will no longer count toward Total Paid.',
-                      )
-                    ) {
-                      return
-                    }
-                    try {
-                      await voidPayment.mutateAsync(payment.id)
-                      toast.success('Payment voided')
-                    } catch (error) {
-                      toast.error(formatUnknownError(error, 'Could not void payment'))
-                    }
-                  }}
+                  onVoid={() => setVoidTarget(payment)}
                   onViewProof={async () => {
                     if (!payment.proof_storage_path) return
                     await openPaymentProof(payment.id, payment.label)
@@ -645,7 +634,7 @@ export function ProjectFinancePanel({
                               onClick={async () => {
                                 if (
                                   !confirmAction(
-                                    'Void this receipt? It will leave the recorded total.',
+                                    'This transaction will no longer affect the project balance. Its original record and evidence will be preserved.',
                                   )
                                 ) {
                                   return
@@ -1142,6 +1131,30 @@ export function ProjectFinancePanel({
           </DialogContent>
         </Dialog>
       ) : null}
+      <RecoveryConfirmDialog
+        open={Boolean(voidTarget)}
+        onOpenChange={(open) => {
+          if (!open) setVoidTarget(null)
+        }}
+        title="Void payment"
+        description={VOID_PAYMENT_CONFIRMATION}
+        confirmLabel="Void payment"
+        requireReason
+        reasonLabel="Void reason"
+        reasonPlaceholder="Why is this payment being voided?"
+        pending={voidPayment.isPending}
+        destructive
+        onConfirm={async (reason) => {
+          if (!voidTarget) return
+          try {
+            await voidPayment.mutateAsync({ paymentId: voidTarget.id, reason })
+            toast.success('Payment voided. Original record and proof were preserved.')
+            setVoidTarget(null)
+          } catch (error) {
+            toast.error(formatUnknownError(error, 'Could not void payment'))
+          }
+        }}
+      />
       {proofViewer}
     </div>
   )
@@ -1203,6 +1216,11 @@ function PaymentCard({
         {payment.check_reference ? ` · Ref ${payment.check_reference}` : ''}
       </p>
       {payment.notes ? <p className="mt-1 text-xs text-muted-foreground">{payment.notes}</p> : null}
+      {payment.status === 'void' ? (
+        <p className="mt-1 text-xs text-muted-foreground">
+          Voided{payment.void_reason ? ` · ${payment.void_reason}` : ''}. Original record and proof are preserved.
+        </p>
+      ) : null}
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <Badge variant="outline">Client Pay Now: {payNowState}</Badge>
         {isClientPayNowEligible(payment) ? (

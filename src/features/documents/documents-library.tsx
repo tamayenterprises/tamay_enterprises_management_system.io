@@ -353,7 +353,7 @@ export function DocumentsLibrary({
                 }
               }}
               onDelete={async () => {
-                if (!confirmAction(`Remove "${doc.name}"? This cannot be undone.`)) return
+                if (!confirmAction(`Remove "${doc.name}"? This record will be moved to Recovery Center and can be restored by authorized management.`)) return
                 try {
                   await deleteDocument.mutateAsync(doc)
                   toast.success('Document removed')

@@ -63,6 +63,8 @@ export interface Profile {
   archived_at: string | null
   /** Project manager page allowlist. Null = default PM pages. Ignored for other roles. */
   granted_pages?: string[] | null
+  recovery_can_restore?: boolean
+  recovery_can_permanent_delete?: boolean
   created_at: string
   updated_at: string
 }
@@ -151,6 +153,9 @@ export interface ProjectMaterialFinishPhoto {
   material_finish_id: string
   storage_path: string
   uploaded_by: string | null
+  recovered_at?: string | null
+  recovered_by?: string | null
+  recovery_reason?: string | null
   created_at: string
 }
 
@@ -245,6 +250,7 @@ export interface ProjectPayment {
   updated_by: string | null
   voided_at: string | null
   voided_by: string | null
+  void_reason?: string | null
   created_at: string
   updated_at: string
 }
@@ -268,6 +274,36 @@ export interface ProjectReceipt {
   created_at: string
   updated_at: string
   uploader?: DirectoryProfile | null
+}
+
+export interface RecoveryRegistryRow {
+  id: string
+  organization_id: string
+  project_id: string | null
+  original_record_id: string
+  record_type: string
+  original_module: string
+  removal_action: string
+  removed_by: string | null
+  removed_at: string | null
+  removal_reason: string | null
+  recovery_status: string
+  protection_classification: string
+  previous_status: string | null
+  previous_amount: number | string | null
+  previous_received_on: string | null
+  restored_by: string | null
+  restored_at: string | null
+  restoration_note: string | null
+  metadata: Record<string, unknown>
+  department?: string | null
+  display_title?: string | null
+  original_location?: string | null
+  permanently_deleted_by?: string | null
+  permanently_deleted_at?: string | null
+  permanent_delete_reason?: string | null
+  created_at: string
+  updated_at: string
 }
 
 export interface ProjectFinancialAudit {
@@ -401,6 +437,9 @@ export interface Certification {
   document_url: string | null
   notes: string | null
   created_by?: string | null
+  recovered_at?: string | null
+  recovered_by?: string | null
+  recovery_reason?: string | null
   created_at: string
   updated_at: string
   profile?: DirectoryProfile
@@ -448,6 +487,9 @@ export interface DocumentRecord {
   expires_on?: string | null
   /** 'subcontractors' marks a Tamay resource shared with every subcontractor. */
   audience?: 'subcontractors' | null
+  recovered_at?: string | null
+  recovered_by?: string | null
+  recovery_reason?: string | null
   created_at: string
   updated_at: string
   owner?: DirectoryProfile
@@ -1129,6 +1171,7 @@ export interface Database {
       project_payments: Table<ProjectPayment>
       project_receipts: Table<ProjectReceipt>
       project_payment_audit: Table<ProjectFinancialAudit>
+      recovery_registry: Table<RecoveryRegistryRow>
       payments: Table<
         Payment,
         [
@@ -1523,6 +1566,33 @@ export interface Database {
       delete_work_schedule_entry: Rpc<{ p_id: string }, null>
       set_project_primary_client: Rpc<{ p_project_id: string; p_profile_id: string }, string>
       get_my_project_contact: Rpc<{ p_project_id: string }, MyProjectContact[]>
+      void_project_payment: Rpc<{ p_payment_id: string; p_reason: string }, ProjectPayment>
+      restore_project_payment: Rpc<
+        { p_payment_id: string; p_confirm_duplicate_id?: string | null; p_note?: string | null },
+        ProjectPayment
+      >
+      register_historical_voided_payments: Rpc<Record<string, never>, number>
+      list_client_voided_payment_summaries: Rpc<
+        { p_project_id: string },
+        Array<{
+          id: string
+          label: string
+          expected_amount: number | string
+          actual_amount: number | string
+          received_on: string | null
+          status: string
+          method: string | null
+        }>
+      >
+      recover_record: Rpc<{ p_record_type: string; p_record_id: string; p_reason?: string | null }, Record<string, unknown>>
+      inspect_recovery_record: Rpc<{ p_registry_id: string }, Record<string, unknown>>
+      restore_recovery_record: Rpc<{ p_registry_id: string; p_note?: string | null }, Record<string, unknown>>
+      permanently_delete_recovery_record: Rpc<{ p_registry_id: string; p_reason: string }, Record<string, unknown>>
+      register_historical_recovery_records: Rpc<Record<string, never>, number>
+      set_recovery_administrator_access: Rpc<
+        { p_profile_id: string; p_can_restore: boolean; p_can_permanent_delete: boolean },
+        Profile
+      >
     }
     Enums: Record<string, never>
     CompositeTypes: Record<string, never>

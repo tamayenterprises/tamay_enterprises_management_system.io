@@ -20,6 +20,7 @@ export const APP_PAGE_KEYS = [
   'drafts',
   'payments',
   'notifications',
+  'recovery-center',
   'admin',
   'setup',
   'work-orders',
@@ -46,6 +47,7 @@ export const APP_PAGE_LABELS: Record<AppPageKey, string> = {
   drafts: 'Drafts',
   payments: 'Payment History',
   notifications: 'Notifications',
+  'recovery-center': 'Recovery Center',
   admin: 'Admin',
   setup: 'Documents & Compliance',
   'work-orders': 'Work Orders',
@@ -90,6 +92,7 @@ export const DEFAULT_PM_PAGES: readonly AppPageKey[] = [
   'drafts',
   'payments',
   'notifications',
+  'recovery-center',
 ]
 
 /** Pages admin can grant or revoke for a project manager (Admin stays admin-only). */
@@ -109,6 +112,7 @@ export const GRANTABLE_PM_PAGES: readonly AppPageKey[] = [
   'documents',
   'drafts',
   'payments',
+  'recovery-center',
 ]
 
 const STAFF_PAGES: readonly AppPageKey[] = [
@@ -129,6 +133,7 @@ const MANAGEMENT_PAGES: readonly AppPageKey[] = [
   'timesheets',
   'work-schedule',
   'payments',
+  'recovery-center',
 ]
 
 export function isAppPageKey(value: string): value is AppPageKey {

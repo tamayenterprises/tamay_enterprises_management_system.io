@@ -17,6 +17,7 @@ describe('page access', () => {
     expect(canAccessAppPage(employee, 'nearby')).toBe(true)
     expect(canAccessAppPage(employee, 'employees')).toBe(false)
     expect(canAccessAppPage(employee, 'admin')).toBe(false)
+    expect(canAccessAppPage(employee, 'recovery-center')).toBe(false)
     expect(canAccessAppPage(employee, 'clients')).toBe(false)
     expect(canAccessAppPage(employee, 'work-orders')).toBe(false)
     expect(canAccessAppPage(employee, 'setup')).toBe(false)
@@ -48,6 +49,7 @@ describe('page access', () => {
     expect(canAccessAppPage(pm, 'timesheets')).toBe(true)
     expect(canAccessAppPage(pm, 'clients')).toBe(false)
     expect(canAccessAppPage(pm, 'admin')).toBe(false)
+    expect(canAccessAppPage(pm, 'recovery-center')).toBe(true)
     expect(resolvedPmPages(null)).toEqual([...DEFAULT_PM_PAGES])
   })
 
@@ -72,6 +74,9 @@ describe('page access', () => {
     expect(canAccessAppPage(admin, 'admin')).toBe(true)
     expect(canAccessAppPage(admin, 'clients')).toBe(true)
     expect(canAccessAppPage(admin, 'employees')).toBe(true)
+    expect(canAccessAppPage(admin, 'recovery-center')).toBe(true)
+    expect(canAccessAppPage({ role: 'client', granted_pages: null }, 'recovery-center')).toBe(false)
+    expect(canAccessAppPage({ role: 'subcontractor', granted_pages: null }, 'recovery-center')).toBe(false)
   })
 
   it('maps project detail URLs to the projects page key', () => {

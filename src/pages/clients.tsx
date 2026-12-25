@@ -99,13 +99,13 @@ export function ClientsPage() {
               onArchive={async () => {
                 const name = fullName(client.first_name, client.last_name) || client.company_name || client.email
                 if (client.archived_at) {
-                  if (!confirmAction(`Restore ${name}? They stay unassigned until you assign projects again.`)) {
+                  if (!confirmAction(`Restore ${name}? The profile returns, but login stays off until you activate the account. They stay unassigned until you assign projects again.`)) {
                     return
                   }
                   try {
                     const result = await setAccess.mutateAsync({ id: client.id, archived: false })
                     if (result.loginWarning) toast.message(result.loginWarning)
-                    else toast.success('Client restored')
+                    else toast.success('Client restored. Activate the account separately to restore login.')
                   } catch (error) {
                     toast.error(error instanceof Error ? error.message : 'Restore failed')
                   }
@@ -113,7 +113,7 @@ export function ClientsPage() {
                 }
                 if (
                   !confirmAction(
-                    `Remove ${name}? They will be archived, deactivated, and unassigned from all projects. You can restore them later.`,
+                    `Remove ${name}? This record will be moved to Recovery Center and can be restored by authorized management. They will be deactivated and unassigned from all projects.`,
                   )
                 ) {
                   return

@@ -507,7 +507,7 @@ function ManagementProjectsPage() {
                       onClick={async () => {
                         if (
                           !confirmAction(
-                            `PERMANENTLY delete "${project.name}"? This cannot be undone. Assignments, messages, and project files for this job will be deleted.`,
+                            `PERMANENTLY delete "${project.name}"? This action cannot be undone. Projects with payments, receipts, saved files, or other protected history must be archived to Recovery Center instead.`,
                           )
                         ) {
                           return

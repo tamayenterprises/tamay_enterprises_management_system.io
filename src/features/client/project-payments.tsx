@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CompactAccordion } from '@/components/ui/compact-accordion'
 import { MobileListGate, SeeMoreButton } from '@/components/ui/see-more-button'
+import { useClientVoidedPaymentSummaries } from '@/features/data/recovery-center'
 import { useProjectPayments } from '@/features/projects/finance-hooks'
 import { useFinanceProofViewer } from '@/features/projects/finance-proof-viewer'
 import { paymentProgressPercent } from '@/lib/client-portal-progress'
@@ -41,6 +42,7 @@ export function ClientProjectPayments({ project }: { project: Project }) {
   const { data: payments = [], isLoading, isError, refetch } = useProjectPayments(project.id, {
     clientSafe: true,
   })
+  const { data: voidedSummaries = [] } = useClientVoidedPaymentSummaries(project.id, true)
   const { openPaymentProof, viewer } = useFinanceProofViewer()
   const [historyOpen, setHistoryOpen] = useState(false)
 
@@ -165,7 +167,11 @@ export function ClientProjectPayments({ project }: { project: Project }) {
                 </p>
               </div>
               <Badge className={cn('border', statusBadgeClass(payment.status))}>
-                {paymentStatusLabel(payment.status)}
+                {payment.status === 'paid' || payment.status === 'partial'
+                  ? 'Received'
+                  : payment.status === 'due'
+                    ? 'Expected / Due'
+                    : paymentStatusLabel(payment.status)}
               </Badge>
             </div>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -205,6 +211,30 @@ export function ClientProjectPayments({ project }: { project: Project }) {
         />
         </MobileListGate>
       </CompactAccordion>
+      {voidedSummaries.length > 0 ? (
+        <section className="rounded-2xl border border-border/80 bg-white p-4 shadow-[0_1px_2px_rgba(9,46,76,0.04)]">
+          <h3 className="font-display text-base font-semibold text-primary">Voided payments</h3>
+          <p className="mt-1 text-xs text-muted-foreground">
+            These records are not included in Total Payments Received. Supporting files stay private.
+          </p>
+          <div className="mt-3 space-y-2">
+            {voidedSummaries.map((payment) => (
+              <div key={payment.id} className="rounded-xl border border-border/80 bg-[#fbfcff] px-3 py-3 text-sm">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="font-medium text-foreground">{payment.label}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {formatCurrency(payment.actual_amount || payment.expected_amount)}
+                      {payment.received_on ? ` · ${formatDate(payment.received_on)}` : null}
+                    </p>
+                  </div>
+                  <Badge className={cn('border', statusBadgeClass('void'))}>Voided</Badge>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
       {viewer}
     </div>
   )

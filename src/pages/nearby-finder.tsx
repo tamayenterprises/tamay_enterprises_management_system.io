@@ -266,7 +266,7 @@ export function NearbyFinderPage() {
   }
 
   async function archivePlace(place: RankedSavedPlace) {
-    if (!window.confirm(`Archive "${place.business_name}"? It will no longer show for the crew.`)) return
+    if (!window.confirm(`Archive "${place.business_name}"? This record will be moved to Recovery Center and can be restored by authorized management.`)) return
     try {
       await archive.mutateAsync(place.id)
       toast.success('Saved place archived')

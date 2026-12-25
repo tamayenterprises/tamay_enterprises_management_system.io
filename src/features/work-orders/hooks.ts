@@ -136,6 +136,7 @@ export function useWorkOrderFiles(workOrderId?: string | null) {
         .from('work_order_files')
         .select('*')
         .eq('work_order_id', workOrderId!)
+        .is('recovered_at', null)
         .order('created_at', { ascending: true })
       if (isNotInstalled(error)) return []
       if (error) throw error
@@ -430,10 +431,12 @@ export function useRemoveWorkOrderFile() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (file: Pick<WorkOrderFileRecord, 'id' | 'storage_path' | 'work_order_id'>) => {
-      const { data, error } = await supabase.from('work_order_files').delete().eq('id', file.id).select('id')
+      const { error } = await supabase.rpc('recover_record', {
+        p_record_type: 'work_order_file',
+        p_record_id: file.id,
+        p_reason: 'Work order file removed',
+      })
       if (error) throw error
-      if (!data || data.length === 0) throw new Error('You do not have permission to remove this file.')
-      await removeUploaded([file.storage_path])
     },
     onSuccess: (_data, file) => queryClient.invalidateQueries({ queryKey: ['work-orders-v2', 'files', file.work_order_id] }),
   })

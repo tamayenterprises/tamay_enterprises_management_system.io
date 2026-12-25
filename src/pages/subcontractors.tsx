@@ -140,13 +140,13 @@ export function SubcontractorsPage() {
               onArchive={async () => {
                 const name = person.company_name || fullName(person.first_name, person.last_name)
                 if (person.archived_at) {
-                  if (!confirmAction(`Restore ${name}? They stay unassigned until you assign projects again.`)) {
+                  if (!confirmAction(`Restore ${name}? The profile returns, but login stays off until you activate the account. They stay unassigned until you assign projects again.`)) {
                     return
                   }
                   try {
                     const result = await setAccess.mutateAsync({ id: person.id, archived: false })
                     if (result.loginWarning) toast.message(result.loginWarning)
-                    else toast.success('Subcontractor restored')
+                    else toast.success('Subcontractor restored. Activate the account separately to restore login.')
                   } catch (error) {
                     toast.error(error instanceof Error ? error.message : 'Restore failed')
                   }
@@ -154,7 +154,7 @@ export function SubcontractorsPage() {
                 }
                 if (
                   !confirmAction(
-                    `Remove ${name}? They will be archived, deactivated, and unassigned from all projects. You can restore them later.`,
+                    `Remove ${name}? This record will be moved to Recovery Center and can be restored by authorized management. They will be deactivated and unassigned from all projects.`,
                   )
                 ) {
                   return

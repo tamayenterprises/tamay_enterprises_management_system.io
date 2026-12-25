@@ -45,6 +45,7 @@ vi.mock('@/lib/supabase', () => ({
       const chain = {
         select: () => chain,
         eq: () => chain,
+        is: () => chain,
         order: async () => ({ data: currentUser ? DOCS_BY_USER[currentUser] : [], error: null }),
       }
       return chain

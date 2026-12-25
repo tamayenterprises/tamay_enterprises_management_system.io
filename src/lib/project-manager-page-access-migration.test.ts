@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { GRANTABLE_PM_PAGES, PM_ALWAYS_PAGES } from './page-access'
 import migrationSql from '../../supabase/migrations/20261027040000_project_manager_page_access.sql?raw'
+import recoverySql from '../../supabase/migrations/20261224010000_recovery_center_phase1.sql?raw'
 
 const sql = migrationSql.toLowerCase()
+const latestPageKeysSql = `${sql}\n${recoverySql.toLowerCase()}`
 
 describe('project manager page access migration', () => {
   it('stores an admin-only page allowlist on profiles', () => {
@@ -21,7 +23,7 @@ describe('project manager page access migration', () => {
 
   it('accepts the same page keys the app can grant', () => {
     for (const page of [...PM_ALWAYS_PAGES, ...GRANTABLE_PM_PAGES]) {
-      expect(sql).toContain(`'${page}'`)
+      expect(latestPageKeysSql).toContain(`'${page}'`)
     }
     expect(sql).not.toContain("'admin'")
   })

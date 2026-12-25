@@ -27,6 +27,7 @@ export function useProjectDocuments(projectId?: string) {
         .from('documents')
         .select(`*, owner:profiles!owner_id(${PROFILE_DIRECTORY_COLUMNS}), uploader:profiles!uploaded_by(${PROFILE_DIRECTORY_COLUMNS})`)
         .eq('project_id', projectId!)
+        .is('recovered_at', null)
         .order('created_at', { ascending: false })
       if (error) throw error
       return (data ?? []) as DocumentRecord[]
@@ -58,6 +59,7 @@ export function useDocuments(filters?: {
       let query = supabase
         .from('documents')
         .select(`*, owner:profiles!owner_id(${PROFILE_DIRECTORY_COLUMNS}), uploader:profiles!uploaded_by(${PROFILE_DIRECTORY_COLUMNS}), project:projects(*)`)
+        .is('recovered_at', null)
         .order('created_at', { ascending: false })
 
       if (filters?.category) query = query.eq('category', filters.category)
@@ -220,13 +222,12 @@ export function useDeleteDocument() {
 
   return useMutation({
     mutationFn: async (doc: DocumentRecord) => {
-      const bucket = documentStorageBucket(doc)
-      const { data, error } = await supabase.from('documents').delete().eq('id', doc.id).select('id')
+      const { error } = await supabase.rpc('recover_record', {
+        p_record_type: 'document',
+        p_record_id: doc.id,
+        p_reason: 'Removed from active documents',
+      })
       if (error) throw error
-      // Row-level security turns a forbidden delete into "0 rows", not an error.
-      if (!data || data.length === 0) throw new Error('You do not have permission to remove this file.')
-      const removed = await supabase.storage.from(bucket).remove([doc.storage_path])
-      if (removed.error) console.error('[documents] storage cleanup failed', removed.error)
     },
     onSuccess: (_data, doc) => {
       queryClient.invalidateQueries({ queryKey: ['documents'] })

@@ -209,7 +209,7 @@ export function ProjectDetailPage() {
               onClick={async () => {
                 if (
                   !confirmAction(
-                    `Archive project "${project.name}"? It stays under Archived for warranty lookup. You can restore it later.`,
+                    `Archive project "${project.name}"? This record will be moved to Recovery Center and can be restored by authorized management. It stays available for warranty lookup.`,
                   )
                 ) {
                   return
@@ -251,7 +251,7 @@ export function ProjectDetailPage() {
               onClick={async () => {
                 if (
                   !confirmAction(
-                    `PERMANENTLY delete "${project.name}"? This cannot be undone. Assignments, messages, and project files for this job will be deleted.`,
+                    `PERMANENTLY delete "${project.name}"? This action cannot be undone. Projects with payments, receipts, saved files, or other protected history must be archived to Recovery Center instead.`,
                   )
                 ) {
                   return

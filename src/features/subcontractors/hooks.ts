@@ -78,6 +78,7 @@ export function useRequirementDocuments(profileId?: string | null) {
         .from('documents')
         .select('*')
         .eq('owner_id', profileId!)
+        .is('recovered_at', null)
         .not('requirement_key', 'is', null)
         .order('created_at', { ascending: false })
       if (error) throw error
@@ -165,6 +166,7 @@ export function usePendingRequirementReviews(enabled = true) {
         .from('documents')
         .select('*')
         .eq('review_status', 'submitted')
+        .is('recovered_at', null)
         .not('requirement_key', 'is', null)
         .order('created_at', { ascending: true })
       if (isNotInstalled(error) || error?.code === '42703') return []
@@ -236,7 +238,11 @@ export function useRemoveCustomRequirement() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (requirementId: string) => {
-      const { error } = await supabase.from('subcontractor_requirements').delete().eq('id', requirementId)
+      const { error } = await supabase.rpc('recover_record', {
+        p_record_type: 'subcontractor_requirement',
+        p_record_id: requirementId,
+        p_reason: 'Custom requirement removed',
+      })
       if (error) throw error
     },
     onSuccess: () => invalidateRequirements(queryClient),
@@ -253,6 +259,7 @@ export function useSharedResources() {
         .from('documents')
         .select('*')
         .eq('audience', 'subcontractors')
+        .is('recovered_at', null)
         .order('created_at', { ascending: false })
       if (isNotInstalled(error) || error?.code === '42703') return []
       if (error) throw error
@@ -273,6 +280,7 @@ export function useFilesFromTamay(profileId?: string | null) {
         .eq('owner_id', profileId!)
         .neq('uploaded_by', profileId!)
         .is('project_id', null)
+        .is('recovered_at', null)
         .order('created_at', { ascending: false })
       if (error) throw error
       return ((data ?? []) as DocumentRecord[]).filter((doc) => !doc.requirement_key && !doc.audience)

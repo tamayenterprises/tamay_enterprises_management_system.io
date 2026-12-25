@@ -3,7 +3,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  PROOF_FILE_CLEANUP_WARNING,
   certificationProofPath,
   useCreateCertification,
   useDeleteCertification,
@@ -102,40 +101,32 @@ describe('certification proofs', () => {
     expect(calls).toContain('certifications.delete')
   })
 
-  it('replacing a proof deletes the previous file returned by the server', async () => {
+  it('replacing a proof keeps the previous saved file', async () => {
     rpcResult.set_certification_proof = { data: 'worker-1/certifications/old.pdf', error: null }
     const { result } = renderHook(() => useUpdateCertification(), { wrapper })
     const outcome = await result.current.mutateAsync({ id: 'cert-1', values, file: proof() })
-    expect(calls).toContain('remove:worker-1/certifications/old.pdf')
-    expect(outcome.fileWarning).toBeUndefined()
+    expect(calls.some((call) => call.startsWith('remove:'))).toBe(false)
+    expect(outcome.certification.id).toBe('cert-1')
   })
 
-  it('reports a file that Storage would not delete instead of ignoring it', async () => {
-    rpcResult.set_certification_proof = { data: 'manager-1/certifications/legacy.pdf', error: null }
-    removeResult = { data: [], error: null }
+  it('still cleans a failed temporary upload that was never saved', async () => {
+    rpcResult.set_certification_proof = { data: null, error: new Error('denied') }
     const { result } = renderHook(() => useUpdateCertification(), { wrapper })
-    const outcome = await result.current.mutateAsync({ id: 'cert-1', values, file: proof() })
-    expect(outcome.fileWarning).toBe(PROOF_FILE_CLEANUP_WARNING)
+    await expect(result.current.mutateAsync({ id: 'cert-1', values, file: proof() })).rejects.toThrow('denied')
+    expect(calls.some((call) => call.startsWith('remove:worker-1/certifications/'))).toBe(true)
   })
 
-  it('removes a certification through the server, then deletes its proof file', async () => {
+  it('removes a certification through Recovery Center and keeps the proof file', async () => {
     rpcResult.remove_certification = { data: 'worker-1/certifications/a.pdf', error: null }
     const { result } = renderHook(() => useDeleteCertification(), { wrapper })
     const outcome = await result.current.mutateAsync({ id: 'cert-1' })
-    expect(calls).toEqual(['rpc:remove_certification:{"p_certification_id":"cert-1"}', 'remove:worker-1/certifications/a.pdf'])
+    expect(calls).toEqual(['rpc:remove_certification:{"p_certification_id":"cert-1"}'])
     expect(outcome.fileWarning).toBeUndefined()
     expect(calls).not.toContain('certifications.delete')
+    expect(calls.some((call) => call.startsWith('remove:'))).toBe(false)
   })
 
-  it('surfaces a storage failure on removal', async () => {
-    rpcResult.remove_certification = { data: 'worker-1/certifications/a.pdf', error: null }
-    removeResult = { data: null, error: new Error('network') }
-    const { result } = renderHook(() => useDeleteCertification(), { wrapper })
-    const outcome = await result.current.mutateAsync({ id: 'cert-1' })
-    expect(outcome.fileWarning).toBe(PROOF_FILE_CLEANUP_WARNING)
-  })
-
-  it('does not touch Storage when the certification had no proof', async () => {
+  it('does not touch Storage when the certification is moved to Recovery Center', async () => {
     const { result } = renderHook(() => useDeleteCertification(), { wrapper })
     await result.current.mutateAsync({ id: 'cert-1' })
     expect(calls).toEqual(['rpc:remove_certification:{"p_certification_id":"cert-1"}'])

@@ -487,7 +487,7 @@ function CertificationGrid({
                 }
               }}
               onDelete={async () => {
-                if (!confirmAction(`Remove certification "${cert.name}"? This cannot be undone.`)) return
+                if (!confirmAction(`Remove certification "${cert.name}"? This record will be moved to Recovery Center and can be restored by authorized management.`)) return
                 try {
                   const { fileWarning } = await deleteCertification.mutateAsync(cert)
                   toast.success('Certification removed')

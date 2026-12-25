@@ -42,6 +42,7 @@ function useMyProjectPhotos(projectIds: string[]) {
         .from('documents')
         .select(PHOTO_COLUMNS)
         .in('project_id', projectIds)
+        .is('recovered_at', null)
         .or('category.eq.work_photo,mime_type.ilike.image/*')
         .order('created_at', { ascending: false })
       if (error) throw error

@@ -21,6 +21,7 @@ import {
   MessageSquareText,
   NotebookPen,
   ReceiptText,
+  RotateCcw,
   Search,
   ShieldCheck,
   Users,
@@ -58,6 +59,7 @@ const navItems: Array<{ to: string; label: string; icon: typeof LayoutDashboard;
   { to: '/drafts', label: 'Drafts', icon: NotebookPen, page: 'drafts' },
   { to: '/payments', label: 'Payment History', icon: ReceiptText, page: 'payments' },
   { to: '/notifications', label: 'Notifications', icon: Bell, page: 'notifications' },
+  { to: '/recovery-center', label: 'Recovery Center', icon: RotateCcw, page: 'recovery-center' },
   { to: '/admin', label: 'Admin', icon: UserCog, page: 'admin' },
 ]
 
