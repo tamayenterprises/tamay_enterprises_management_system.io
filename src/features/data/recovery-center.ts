@@ -4,6 +4,7 @@ import {
   findReplacementPaymentConflicts,
   previousPaymentStatusFromAudit,
   recoveryDepartmentForRecord,
+  sortRecoveryCenterItemsNewestFirst,
 } from '@/lib/recovery-center'
 import type { RecoveryRegistryRow } from '@/types/database'
 import { supabase } from '@/lib/supabase'
@@ -322,7 +323,12 @@ export function useRecoveryCenterItems() {
         else pending.push(item)
       }
 
-      return { pending, restored, deleted, names }
+      return {
+        pending: sortRecoveryCenterItemsNewestFirst(pending),
+        restored: sortRecoveryCenterItemsNewestFirst(restored),
+        deleted: sortRecoveryCenterItemsNewestFirst(deleted),
+        names,
+      }
     },
   })
 }

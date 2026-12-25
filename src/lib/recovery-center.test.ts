@@ -8,6 +8,7 @@ import {
   findReplacementPaymentConflicts,
   mergeHistoricalVoidedPayments,
   previousPaymentStatusFromAudit,
+  sortRecoveryCenterItemsNewestFirst,
   VOID_PAYMENT_CONFIRMATION,
 } from '@/lib/recovery-center'
 import type { ProjectPayment } from '@/types/database'
@@ -162,6 +163,15 @@ describe('recovery center payment rules', () => {
     })
     expect(merged).toHaveLength(1)
     expect(merged[0]?.historicalWithoutRegistry).toBe(true)
+  })
+
+  it('lists the newest Recovery Center activity first', () => {
+    const ordered = sortRecoveryCenterItemsNewestFirst([
+      { id: 'old-payment', removedAt: '2026-12-07T12:00:00Z', registry: null },
+      { id: 'new-document', removedAt: '2026-12-24T22:30:00Z', registry: null },
+      { id: 'mid-receipt', removedAt: '2026-12-16T12:00:00Z', registry: null },
+    ])
+    expect(ordered.map((item) => item.id)).toEqual(['new-document', 'mid-receipt', 'old-payment'])
   })
 
   it('never allows permanent deletion of protected payment records', () => {

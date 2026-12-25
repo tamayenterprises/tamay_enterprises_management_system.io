@@ -342,6 +342,40 @@ export function recoveryDepartmentLabel(department?: string | null) {
   return department ? (labels[department] ?? department) : 'Unassigned'
 }
 
+export function recoveryActivityTimestamp(item: {
+  removedAt?: string | null
+  registry?: {
+    restored_at?: string | null
+    permanently_deleted_at?: string | null
+    recovery_status?: string | null
+  } | null
+}) {
+  if (item.registry?.recovery_status === 'permanently_deleted' && item.registry.permanently_deleted_at) {
+    return item.registry.permanently_deleted_at
+  }
+  if (item.registry?.recovery_status === 'restored' && item.registry.restored_at) {
+    return item.registry.restored_at
+  }
+  return item.removedAt ?? null
+}
+
+export function sortRecoveryCenterItemsNewestFirst<T extends {
+  removedAt?: string | null
+  registry?: {
+    restored_at?: string | null
+    permanently_deleted_at?: string | null
+    recovery_status?: string | null
+  } | null
+}>(items: T[]) {
+  return [...items].sort((left, right) => {
+    const leftTime = Date.parse(recoveryActivityTimestamp(left) ?? '')
+    const rightTime = Date.parse(recoveryActivityTimestamp(right) ?? '')
+    const leftMs = Number.isFinite(leftTime) ? leftTime : 0
+    const rightMs = Number.isFinite(rightTime) ? rightTime : 0
+    return rightMs - leftMs
+  })
+}
+
 export function recoveryDepartmentForRecord(recordType: string, fallback?: string | null) {
   if (fallback) return fallback
   if (recordType === 'project_payment' || recordType === 'project_receipt') return 'project_finance'
